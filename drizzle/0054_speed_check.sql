@@ -4,7 +4,7 @@
 --
 -- Hand-written, not managed by Drizzle: two new functions, and two settings given to Step 50's
 -- item profit. No table, index or row changes, and nothing answers differently. Reverse with
--- drizzle/down/0053_speed_check.sql.
+-- drizzle/down/0054_speed_check.sql.
 --
 -- New, refusing for itself whoever the tables' own policies refuse:
 --   app.sales_analysis(date, date, uuid, text), app.sales_register_people(date, date, uuid)

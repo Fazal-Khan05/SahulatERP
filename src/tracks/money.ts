@@ -44,6 +44,16 @@ export const permissions = {
   // by the owner or an accountant, as runs are paid. The functions in
   // drizzle/0042_payroll_extras.sql name the same roles.
   "staff_loan.manage": ["owner", "accountant"],
+  // Batch G (2026-12-03). The month-end checklist and the year-end close: read by those who keep
+  // or check the books; a year is closed by an owner or an accountant, and its close undone by an
+  // owner only. Locking a month stays the owner's (period.manage). drizzle/0053 names the same roles.
+  "period_close.read": ["owner", "accountant", "auditor"],
+  "year_close.post": ["owner", "accountant"],
+  "year_close.undo": ["owner"],
+  // Batch G. The fixed asset register, depreciation and disposals: kept by the owner and an
+  // accountant who work in every branch, read by the auditor too.
+  "fixed_asset.read": ["owner", "accountant", "auditor"],
+  "fixed_asset.manage": ["owner", "accountant"],
 } as const satisfies TrackPermissions;
 
 /**
@@ -71,6 +81,8 @@ export const controls = {
   payroll_statutory_expense: "Employer EOBI and social security",
   // Step 42. What staff owe the company: loans and advances, taken back from pay.
   staff_advances: "Loans and advances to staff",
+  // Batch G. Where a fixed asset's gain or loss on disposal goes.
+  asset_disposal: "Gain or loss on disposal of fixed assets",
 } as const satisfies Record<string, string>;
 
 /**
@@ -92,6 +104,11 @@ export const documents = {
   // capital, a loan, drawings, other income.
   MI: "Money in",
   MO: "Money out",
+  // Batch G (2026-12-03): the year-end close, a month's depreciation, and a fixed asset sold or
+  // written off.
+  YC: "Year-end close",
+  DP: "Depreciation",
+  AD: "Asset disposal",
 } as const satisfies Record<string, string>;
 
 /** This track's reports, listed on the Reports page under headings of its own. */
@@ -101,6 +118,13 @@ export const reports: readonly ReportSection[] = [
     reports: [
       // Step 35. Each bank account's statements matched with the books.
       { label: "Bank reconciliation", href: "/cash-bank/reconcile", about: "Each bank account's statements from the bank, matched with the books: what is still to come through, and whether the books agree with the bank.", permission: "cash_bank.read", module: "cash_bank" },
+    ],
+  },
+  {
+    title: "Fixed assets",
+    reports: [
+      // Batch G. The register as at a day, by category, agreeing with the books.
+      { label: "Fixed asset register", href: "/fixed-assets/register", about: "Every asset in use on a day, by category: its cost, depreciation and what it is worth in the books, with any difference from the ledger.", permission: "fixed_asset.read" },
     ],
   },
   {

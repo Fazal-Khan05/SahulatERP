@@ -41,7 +41,36 @@ export function readAllocations(rows: readonly RawAllocation[] | undefined): { o
   return { ok: true, allocations };
 }
 
+export type RawOpeningAllocation = { openingId?: unknown; amount?: unknown };
+/** An amount set against a bill brought in with the opening balances (Batch C). */
+export type OpeningAllocation = { openingId: string; amount: Decimal };
+
+/** What is set against opening bills, as typed: one left empty or at nil is not paid. */
+export function readOpeningAllocations(rows: readonly RawOpeningAllocation[] | undefined): { ok: true; allocations: OpeningAllocation[] } | { ok: false; reason: string } {
+  const allocations: OpeningAllocation[] = [];
+  for (const row of rows ?? []) {
+    const openingId = text(row.openingId);
+    const typed = text(row.amount);
+    if (openingId === "" || typed === "" || isNil(typed)) continue;
+    const parsed = parseBillAmount(typed);
+    if (!parsed.ok) return { ok: false, reason: `Opening bill ${allocations.length + 1}: ${parsed.reason}` };
+    if (allocations.some((line) => line.openingId === openingId)) return { ok: false, reason: "An opening bill is on the payment twice." };
+    allocations.push({ openingId, amount: parsed.amount });
+  }
+  if (allocations.length > MAX_PAYMENT_BILLS) return { ok: false, reason: `A payment can settle at most ${MAX_PAYMENT_BILLS} opening bills.` };
+  return { ok: true, allocations };
+}
+
+/** How the money went: out of cash or by transfer, or by a cheque that waits for the bank (Batch C). */
+export const PAYMENT_METHODS = ["transfer", "cheque"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export type ChequeDraft = { number: string; date: string };
+
 export type RawPayment = {
+  method?: unknown;
+  chequeNumber?: unknown;
+  chequeDate?: unknown;
+  openingAllocations?: readonly RawOpeningAllocation[];
   date?: unknown;
   supplierId?: unknown;
   branchId?: unknown;
@@ -64,6 +93,10 @@ export type PaymentDraft = {
   amount: Decimal;
   foreign: { currency: string; amount: Decimal } | null;
   allocations: Allocation[];
+  /** The cheque the payment was made with; null (or left out) for cash or a transfer. */
+  cheque?: ChequeDraft | null;
+  /** What it sets against bills brought in with the opening balances; none when left out. */
+  openingAllocations?: OpeningAllocation[];
 };
 
 /** Cleans what was typed for a payment, or gives the first thing that is wrong in plain words. */
@@ -93,7 +126,22 @@ export function readPayment(raw: RawPayment): { ok: true; payment: PaymentDraft 
   }
   const read = readAllocations(raw.allocations);
   if (!read.ok) return read;
-  return { ok: true, payment: { date: raw.date, supplierId, branchId, accountId, reference: reference === "" ? null : reference, note: note === "" ? null : note, amount: amount.amount, foreign, allocations: read.allocations } };
+  const opening = readOpeningAllocations(raw.openingAllocations);
+  if (!opening.ok) return opening;
+  let cheque: ChequeDraft | null = null;
+  if (raw.method === "cheque") {
+    const number = cleanText(raw.chequeNumber);
+    if (number === "") return { ok: false, reason: "Enter the cheque's number." };
+    if (number.length > 40) return { ok: false, reason: "The cheque's number: use at most 40 characters." };
+    if (!isIsoDate(raw.chequeDate)) return { ok: false, reason: "Enter the date written on the cheque." };
+    cheque = { number, date: raw.chequeDate };
+  } else if (raw.method !== undefined && raw.method !== null && raw.method !== "" && raw.method !== "transfer") {
+    return { ok: false, reason: "Choose how the money was paid." };
+  }
+  return {
+    ok: true,
+    payment: { date: raw.date, supplierId, branchId, accountId, reference: reference === "" ? null : reference, note: note === "" ? null : note, amount: amount.amount, foreign, allocations: read.allocations, cheque, openingAllocations: opening.allocations },
+  };
 }
 
 /** A posted bill that is still owed something. */
@@ -120,6 +168,48 @@ export function settle(available: Decimal, on: string, allocations: readonly All
   }
   if (settled.gt(available)) return { ok: false, reason: `${settled.toFixed(2)} is set against bills, more than ${what}: ${available.toFixed(2)}.` };
   return { ok: true, settled, left: available.minus(settled) };
+}
+
+/** An unpaid bill brought in with the opening balances. */
+export type OpeningOwed = { openingId: string; number: string; date: string; dueDate: string | null; original: Decimal; owed: Decimal };
+
+/**
+ * What a sum sets against opening bills, after what it sets against bills: each no more than is
+ * still owed on the opening bill, dated on or before the day; in all no more than is left.
+ */
+export function settleOpening(available: Decimal, on: string, allocations: readonly OpeningAllocation[], owed: readonly OpeningOwed[]): { ok: true; settled: Decimal; left: Decimal } | { ok: false; reason: string } {
+  let settled = NIL;
+  for (const wanted of allocations) {
+    const bill = owed.find((row) => row.openingId === wanted.openingId);
+    if (!bill) return { ok: false, reason: "An opening bill on the payment is not an unpaid opening bill of this supplier. Reload the page." };
+    if (bill.date > on) return { ok: false, reason: `Opening bill ${bill.number} is dated ${bill.date.split("-").reverse().join("-")}, after this day.` };
+    if (wanted.amount.gt(bill.owed)) return { ok: false, reason: `Opening bill ${bill.number}: ${bill.owed.toFixed(2)} is still owed on it, so ${wanted.amount.toFixed(2)} cannot be set against it.` };
+    settled = settled.plus(wanted.amount);
+  }
+  if (settled.gt(available)) return { ok: false, reason: `${settled.toFixed(2)} is set against opening bills, more than is left: ${available.toFixed(2)}.` };
+  return { ok: true, settled, left: available.minus(settled) };
+}
+
+// ── Cheques issued (Batch C) ────────────────────────────────────────────────────────────────────
+
+export const CHEQUE_STATUSES = ["draft", "issued", "cleared", "stopped"] as const;
+export type ChequeStatus = (typeof CHEQUE_STATUSES)[number];
+export const CHEQUE_STATUS_LABELS: Record<ChequeStatus, string> = { draft: "Not yet issued", issued: "Issued", cleared: "Cleared", stopped: "Cancelled (stopped)" };
+
+/** The register's filters, as typed in the address: a status, a supplier, and a span of cheque dates. Anything unreadable is left out. */
+export type ChequeFilter = { status: ChequeStatus | "all"; supplierId: string | null; from: string | null; to: string | null };
+export function readChequeFilter(raw: { status?: unknown; supplier?: unknown; from?: unknown; to?: unknown }): ChequeFilter {
+  const status = raw.status === "all" ? "all" : (CHEQUE_STATUSES.find((known) => known !== "draft" && known === raw.status) ?? "issued");
+  const supplierId = typeof raw.supplier === "string" && /^[0-9a-f-]{36}$/i.test(raw.supplier) ? raw.supplier.toLowerCase() : null;
+  const from = isIsoDate(raw.from) ? raw.from : null;
+  const to = isIsoDate(raw.to) ? raw.to : null;
+  return { status, supplierId, from, to };
+}
+
+/** When a cheque that waits for the bank is due: its date has come, or how many days are left. */
+export function chequeDue(chequeDate: string, today: string): { due: boolean; days: number } {
+  const days = Math.round((Date.parse(`${chequeDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  return { due: days <= 0, days };
 }
 
 /** How many rupees one unit of the foreign currency cost, for showing only; never stored or used in the books. */

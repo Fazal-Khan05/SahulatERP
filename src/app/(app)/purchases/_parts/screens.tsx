@@ -42,6 +42,9 @@ const SECTIONS: readonly { href: string; label: string; permission: Permission |
   { href: "/purchases/receive", label: "Receive goods", permission: "goods_receipt.read" },
   { href: "/purchases/bills", label: "Supplier bills", permission: "supplier_bill.read" },
   { href: "/purchases/payments", label: "Supplier payments", permission: "supplier_payment.read" },
+  // Batch C: cheques handed to suppliers, and money suppliers paid back.
+  { href: "/purchases/cheques", label: "Cheques issued", permission: "supplier_payment.read" },
+  { href: "/purchases/refunds", label: "Money back", permission: "supplier_payment.read" },
   { href: "/purchases/returns", label: "Supplier returns", permission: "supplier_return.read" },
   { href: "/purchases/shipments", label: "Shipments", permission: "shipment.read", module: "imports" },
   { href: "/purchases/grni", label: "Goods received, not yet billed", permission: "purchase_order.read" },

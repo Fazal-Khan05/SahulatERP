@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, date, foreignKey, index, numeric, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { accounts, journals } from "../ledger/schema";
+import { openingBalances } from "../opening/schema";
 import { suppliers } from "../parties/schema";
 import { supplierBills, withholdingEntries } from "../supplier-bills/schema";
 import { branches, tenants } from "../tenant/schema";
@@ -165,5 +166,76 @@ export const withholdingChallanEntries = pgTable(
     foreignKey({ name: "withholding_challan_entries_challan_fk", columns: [t.tenantId, t.challanId], foreignColumns: [withholdingChallans.tenantId, withholdingChallans.id] }),
     foreignKey({ name: "withholding_challan_entries_entry_fk", columns: [t.tenantId, t.entryId], foreignColumns: [withholdingEntries.tenantId, withholdingEntries.id] }),
     index("withholding_challan_entries_tenant_challan_idx").on(t.tenantId, t.challanId),
+  ],
+);
+
+// What a payment settles of one bill brought in with the opening balances (a `payable` line of
+// a posted opening entry). Batch C. Written with the draft, by the app; posting the payment
+// sets each against its opening bill with a journal of its own, on the payment's day. A row
+// written later, from what is left of a posted payment (its advance), carries its day and
+// journal from the start. The opening line belongs to no branch.
+export const supplierOpeningSettlements = pgTable(
+  "supplier_opening_settlements",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id),
+    paymentId: uuid("payment_id").notNull(),
+    openingBalanceId: uuid("opening_balance_id").notNull(),
+    amount: numeric({ precision: 20, scale: 2 }).notNull(),
+    // Null while the payment is a draft; the day it was set against the opening bill.
+    appliedOn: date("applied_on", { mode: "string" }),
+    journalId: uuid("journal_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid("created_by").notNull(),
+  },
+  (t) => [
+    unique("supplier_opening_settlements_tenant_id_id_key").on(t.tenantId, t.id),
+    foreignKey({ name: "supplier_opening_settlements_payment_fk", columns: [t.tenantId, t.paymentId], foreignColumns: [supplierPayments.tenantId, supplierPayments.id] }),
+    foreignKey({ name: "supplier_opening_settlements_opening_fk", columns: [t.tenantId, t.openingBalanceId], foreignColumns: [openingBalances.tenantId, openingBalances.id] }),
+    foreignKey({ name: "supplier_opening_settlements_journal_fk", columns: [t.tenantId, t.journalId], foreignColumns: [journals.tenantId, journals.id] }),
+    index("supplier_opening_settlements_tenant_payment_idx").on(t.tenantId, t.paymentId),
+    index("supplier_opening_settlements_tenant_opening_idx").on(t.tenantId, t.openingBalanceId),
+    check("supplier_opening_settlements_amount_sane", sql`${t.amount} > 0 and ${t.amount} < 1e16`),
+    check("supplier_opening_settlements_applied_is_whole", sql`(${t.appliedOn} is null) = (${t.journalId} is null)`),
+  ],
+);
+
+// The cheque a payment was made with (Batch C): drawn on the payment's bank account, with its
+// own number and the date written on it, which may be later than the day it was handed over (a
+// post-dated cheque). While the payment is a draft the app writes it. Posting the payment issues
+// it: what is owed to the supplier comes down, and "Cheques issued, not yet presented" holds the
+// money until the bank pays the cheque. Clearing it moves that to the bank; stopping it cancels
+// the payment, so the supplier is owed again. Only the database's functions move its status.
+export const supplierCheques = pgTable(
+  "supplier_cheques",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id),
+    paymentId: uuid("payment_id").notNull(),
+    chequeNumber: text("cheque_number").notNull(),
+    chequeDate: date("cheque_date", { mode: "string" }).notNull(),
+    // draft (the payment is a draft), issued, cleared or stopped.
+    status: text().notNull().default("draft"),
+    clearedOn: date("cleared_on", { mode: "string" }),
+    clearanceJournalId: uuid("clearance_journal_id"),
+    stoppedOn: date("stopped_on", { mode: "string" }),
+    stopReason: text("stop_reason"),
+    ...documentStamps,
+  },
+  (t) => [
+    unique("supplier_cheques_tenant_id_id_key").on(t.tenantId, t.id),
+    unique("supplier_cheques_payment_key").on(t.tenantId, t.paymentId),
+    foreignKey({ name: "supplier_cheques_payment_fk", columns: [t.tenantId, t.paymentId], foreignColumns: [supplierPayments.tenantId, supplierPayments.id] }),
+    foreignKey({ name: "supplier_cheques_clearance_fk", columns: [t.tenantId, t.clearanceJournalId], foreignColumns: [journals.tenantId, journals.id] }),
+    index("supplier_cheques_tenant_status_idx").on(t.tenantId, t.status, t.chequeDate),
+    check("supplier_cheques_status_known", sql`${t.status} in ('draft', 'issued', 'cleared', 'stopped')`),
+    check("supplier_cheques_number_length", sql`char_length(btrim(${t.chequeNumber})) between 1 and 40`),
+    check("supplier_cheques_cleared_is_whole", sql`(${t.status} = 'cleared') = (${t.clearedOn} is not null) and (${t.status} = 'cleared') = (${t.clearanceJournalId} is not null)`),
+    check("supplier_cheques_stopped_is_whole", sql`(${t.status} = 'stopped') = (${t.stoppedOn} is not null) and (${t.status} = 'stopped') = (${t.stopReason} is not null)`),
+    check("supplier_cheques_stop_reason_length", sql`char_length(btrim(${t.stopReason})) between 3 and 300`),
   ],
 );

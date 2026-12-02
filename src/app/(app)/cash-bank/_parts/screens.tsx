@@ -130,7 +130,7 @@ export async function AccountsScreen() {
                 {rows.map((row) => (
                   <tr key={row.id} className={row.archived ? "text-muted-foreground" : undefined}>
                     <td className="py-2 pr-4">
-                      <Link href={`/reports/ledger?account=${row.id}`} className="underline-offset-4 hover:underline">
+                      <Link href={`/reports/general-ledger?account=${row.id}`} className="underline-offset-4 hover:underline">
                         {row.code} {row.name}
                       </Link>
                       <span className="text-muted-foreground"> ({row.kind === "bank" ? "bank" : "cash"}{row.archived ? ", archived" : ""})</span>

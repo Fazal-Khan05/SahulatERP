@@ -4,7 +4,8 @@ import { refresh } from "next/cache";
 import { requireTenant } from "@/lib/auth/session";
 import { UserError, logFailure } from "@/lib/errors";
 import type { FormState } from "@/lib/form-state";
-import { applyAdvance, cancelPayment, discardPayment, postPayment, savePaymentDraft } from "@/modules/supplier-payments/commands";
+import { applyAdvance, applyAdvanceToOpening, cancelPayment, clearCheque, discardPayment, postPayment, savePaymentDraft, stopCheque } from "@/modules/supplier-payments/commands";
+import { cancelRefund, recordRefund } from "@/modules/supplier-refunds/commands";
 import { recordTaxChallan } from "@/modules/tax-paid-over/commands";
 
 // The company always comes from the verified session, never from the form. Ids arrive bound to
@@ -22,6 +23,11 @@ const allocations = (formData: FormData) => {
   const bills = column(formData, "billId");
   const amounts = column(formData, "billAmount");
   return bills.map((billId, index) => ({ billId, amount: amounts[index] }));
+};
+const openingAllocations = (formData: FormData) => {
+  const ids = column(formData, "openingId");
+  const amounts = column(formData, "openingAmount");
+  return ids.map((openingId, index) => ({ openingId, amount: amounts[index] }));
 };
 
 /**
@@ -42,6 +48,10 @@ export async function savePaymentAction(id: string | null, supplierId: string, b
     foreignCurrency: formData.get("foreignCurrency"),
     foreignAmount: formData.get("foreignAmount"),
     allocations: allocations(formData),
+    openingAllocations: openingAllocations(formData),
+    method: formData.get("method"),
+    chequeNumber: formData.get("chequeNumber"),
+    chequeDate: formData.get("chequeDate"),
   };
   let saved: { id: string; updatedAt: Date };
   try {
@@ -81,6 +91,68 @@ export async function applyAdvanceAction(id: string, loadedAt: string, _: FormSt
     return refusal("apply supplier advance", error);
   }
   return { location: `/purchases/payments/${id}` };
+}
+
+/** Sets what is left of a posted payment against the supplier's opening bills. */
+export async function applyOpeningAction(id: string, loadedAt: string, _: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireTenant();
+  try {
+    await applyAdvanceToOpening(session, id, { date: formData.get("date"), allocations: openingAllocations(formData) }, loadedAt);
+  } catch (error) {
+    return refusal("apply supplier advance to opening bills", error);
+  }
+  return { location: `/purchases/payments/${id}` };
+}
+
+/** The bank paid a cheque issued to a supplier. `back` is the page to return to. */
+export async function clearChequeAction(id: string, back: string, _: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireTenant();
+  try {
+    await clearCheque(session, id, { date: formData.get("date") });
+  } catch (error) {
+    return refusal("clear supplier cheque", error);
+  }
+  return { location: back.startsWith("/purchases/") ? back : `/purchases/payments/${id}` };
+}
+
+/** A cheque issued to a supplier was stopped: its payment is cancelled. */
+export async function stopChequeAction(id: string, back: string, _: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireTenant();
+  try {
+    await stopCheque(session, id, { date: formData.get("date"), reason: formData.get("reason") });
+  } catch (error) {
+    return refusal("stop supplier cheque", error);
+  }
+  return { location: back.startsWith("/purchases/") ? back : `/purchases/payments/${id}` };
+}
+
+/** Records money back from a supplier. The supplier and the branch arrive bound to the action; the key is the form's own, so a second send records it once. */
+export async function recordRefundAction(supplierId: string, branchId: string, key: string, _: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireTenant();
+  const kinds = column(formData, "sourceKind");
+  const ids = column(formData, "sourceId");
+  const amounts = column(formData, "sourceAmount");
+  let done: { id: string };
+  try {
+    done = await recordRefund(session, {
+      key, supplierId, branchId, date: formData.get("date"), accountId: formData.get("accountId"), reference: formData.get("reference"), note: formData.get("note"),
+      lines: ids.map((id, index) => ({ kind: kinds[index], id, amount: amounts[index] })),
+    });
+  } catch (error) {
+    return refusal("record money back from supplier", error);
+  }
+  return { location: `/purchases/refunds/${done.id}` };
+}
+
+/** Cancels money back recorded by mistake. */
+export async function cancelRefundAction(id: string, _: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireTenant();
+  try {
+    await cancelRefund(session, id, { date: formData.get("date"), reason: formData.get("reason") });
+  } catch (error) {
+    return refusal("cancel money back from supplier", error);
+  }
+  return { location: `/purchases/refunds/${id}` };
 }
 
 /** Takes back a payment entered by mistake, with a reason. */

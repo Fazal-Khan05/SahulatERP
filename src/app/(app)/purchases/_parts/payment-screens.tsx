@@ -10,14 +10,14 @@ import { todayIso } from "@/lib/format";
 import { formatAmount } from "@/lib/money";
 import { formatIsoDate } from "@/modules/currencies/rules";
 import { getMarketPurchaseOfPayment } from "@/modules/market-purchases/queries";
-import { getPayment, getPaymentChoices, getWithholdingPosition, listBillsOwed, listPayments, type PaymentAllocation } from "@/modules/supplier-payments/queries";
+import { getPayment, getPaymentChoices, getWithholdingPosition, listBillsOwed, listOpeningOwed, listPayments, type OpeningSettlement, type PaymentAllocation } from "@/modules/supplier-payments/queries";
 import { listOtherTaxUnpaid } from "@/modules/tax-paid-over/queries";
-import { PAYMENT_STATUS_LABELS, impliedRate, type BillOwed } from "@/modules/supplier-payments/rules";
+import { CHEQUE_STATUS_LABELS, PAYMENT_STATUS_LABELS, impliedRate, type BillOwed, type OpeningOwed } from "@/modules/supplier-payments/rules";
 import { WITHHOLDING_KIND_LABELS, type WithholdingKind } from "@/modules/tax/rules";
 import { can } from "@/modules/tenant/rules";
-import { applyAdvanceAction, cancelPaymentAction, discardPaymentAction, recordChallanAction, savePaymentAction } from "./payment-actions";
+import { applyAdvanceAction, applyOpeningAction, cancelPaymentAction, clearChequeAction, discardPaymentAction, recordChallanAction, savePaymentAction, stopChequeAction } from "./payment-actions";
 import { MarketPurchaseNote } from "./market-note";
-import { AdvanceForm, PaymentForm } from "./payment-form";
+import { AdvanceForm, OpeningAdvanceForm, PaymentForm } from "./payment-form";
 import { Back, Pill, Refused, Sections } from "./screens";
 
 const NO_PAYMENTS = "Only an owner, an accountant or an auditor can see supplier payments.";
@@ -28,6 +28,12 @@ const first = (value: string | string[] | undefined) => (typeof value === "strin
 function billRows(owed: readonly BillOwed[], held: readonly PaymentAllocation[] = []) {
   const mine = new Map(held.filter((line) => line.appliedOn === null).map((line) => [line.billId, line.amount.toFixed(2)]));
   return owed.map((bill) => ({ billId: bill.billId, number: bill.number, supplierInvoiceNo: bill.supplierInvoiceNo, date: formatIsoDate(bill.date), owed: bill.owed.toFixed(2), amount: mine.get(bill.billId) ?? "" }));
+}
+
+/** The rows of unpaid opening bills a form shows, with what the draft already sets against each. */
+function openingRows(owed: readonly OpeningOwed[], held: readonly OpeningSettlement[] = []) {
+  const mine = new Map(held.filter((line) => line.appliedOn === null).map((line) => [line.openingId, line.amount.toFixed(2)]));
+  return owed.map((bill) => ({ openingId: bill.openingId, number: bill.number, date: formatIsoDate(bill.date), owed: bill.owed.toFixed(2), amount: mine.get(bill.openingId) ?? "" }));
 }
 
 // ── the list ────────────────────────────────────────────────────────────────────────────────────
@@ -74,7 +80,10 @@ export async function PaymentsScreen() {
                     </td>
                     <td className="py-2 pr-4 whitespace-nowrap">{formatIsoDate(row.date)}</td>
                     <td className="py-2 pr-4">{row.supplierName}</td>
-                    <td className="py-2 pr-4">{row.accountName}</td>
+                    <td className="py-2 pr-4">
+                      {row.accountName}
+                      {row.cheque ? <span className="text-muted-foreground">, cheque {row.cheque}</span> : null}
+                    </td>
                     <td className="py-2 pr-4 text-right tabular-nums">{formatAmount(row.amount)}</td>
                     <td className="py-2 pr-4 text-right tabular-nums">{row.advance.isZero() ? "" : formatAmount(row.advance)}</td>
                     <td className="py-2">
@@ -159,7 +168,7 @@ export async function NewPaymentScreen({ searchParams }: { searchParams: Promise
       </>
     );
   }
-  const owed = await listBillsOwed(session, supplier.id, branch.id);
+  const [owed, openingOwed] = await Promise.all([listBillsOwed(session, supplier.id, branch.id), listOpeningOwed(session, supplier.id)]);
   return (
     <>
       {back}
@@ -170,6 +179,7 @@ export async function NewPaymentScreen({ searchParams }: { searchParams: Promise
           accounts={choices.accounts}
           currencies={choices.currencies}
           bills={billRows(owed)}
+          openingBills={openingRows(openingOwed)}
           initial={{ date: todayIso(new Date()), accountId: choices.accounts.length === 1 ? choices.accounts[0].id : "", reference: "", note: "", amount: "", foreignCurrency: "", foreignAmount: "" }}
         />
       </Card>
@@ -206,7 +216,19 @@ export async function PaymentScreen({ params, searchParams }: { params: Promise<
               accounts={choices.accounts}
               currencies={choices.currencies}
               bills={billRows(payment.billsOwed, payment.allocations)}
-              initial={{ date: payment.date, accountId: payment.accountId, reference: payment.reference ?? "", note: payment.note ?? "", amount: payment.amount.toFixed(2), foreignCurrency: payment.foreignCurrency ?? "", foreignAmount: payment.foreignAmount?.toFixed(2) ?? "" }}
+              openingBills={openingRows(payment.openingOwed, payment.openingSettlements)}
+              initial={{
+                date: payment.date,
+                accountId: payment.accountId,
+                reference: payment.reference ?? "",
+                note: payment.note ?? "",
+                amount: payment.amount.toFixed(2),
+                foreignCurrency: payment.foreignCurrency ?? "",
+                foreignAmount: payment.foreignAmount?.toFixed(2) ?? "",
+                method: payment.cheque ? "cheque" : "transfer",
+                chequeNumber: payment.cheque?.number ?? "",
+                chequeDate: payment.cheque?.date ?? payment.date,
+              }}
               refused={first(query.refused) ? "Saved as a draft, but not posted. Post it again to see why." : undefined}
             />
           </Card>
@@ -239,6 +261,20 @@ export async function PaymentScreen({ params, searchParams }: { params: Promise<
             <dd>{formatIsoDate(payment.date)}</dd>
             <dt className="text-muted-foreground">Paid from</dt>
             <dd>{payment.accountName}</dd>
+            {payment.cheque ? (
+              <>
+                <dt className="text-muted-foreground">Cheque</dt>
+                <dd data-testid="payment-cheque">
+                  {payment.cheque.number}, dated {formatIsoDate(payment.cheque.date)}:{" "}
+                  <Pill label={CHEQUE_STATUS_LABELS[payment.cheque.status]} strong={payment.cheque.status === "issued"} testId="cheque-status" />
+                  <span className="text-muted-foreground">
+                    {payment.cheque.status === "issued" ? " Waiting for the bank to pay it." : null}
+                    {payment.cheque.status === "cleared" && payment.cheque.clearedOn ? ` The bank paid it on ${formatIsoDate(payment.cheque.clearedOn)}.` : null}
+                    {payment.cheque.status === "stopped" && payment.cheque.stoppedOn ? ` Stopped on ${formatIsoDate(payment.cheque.stoppedOn)}: ${payment.cheque.stopReason}.` : null}
+                  </span>
+                </dd>
+              </>
+            ) : null}
             {payment.reference ? (
               <>
                 <dt className="text-muted-foreground">Reference</dt>
@@ -276,7 +312,7 @@ export async function PaymentScreen({ params, searchParams }: { params: Promise<
               </>
             ) : null}
           </dl>
-          {payment.allocations.length === 0 ? (
+          {payment.allocations.length === 0 && payment.openingSettlements.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing of it is set against a bill.</p>
           ) : (
             <div className="overflow-x-auto">
@@ -302,10 +338,23 @@ export async function PaymentScreen({ params, searchParams }: { params: Promise<
                       <td className="py-2 text-right tabular-nums">{formatAmount(line.amount)}</td>
                     </tr>
                   ))}
+                  {payment.openingSettlements.map((line) => (
+                    <tr key={line.id}>
+                      <td className="py-2 pr-4 font-medium whitespace-nowrap">Opening: {line.number}</td>
+                      <td className="py-2 pr-4 text-muted-foreground">brought in with the opening balances</td>
+                      <td className="py-2 pr-4 text-muted-foreground">{line.appliedOn && line.appliedOn !== payment.date ? `from the advance, on ${formatIsoDate(line.appliedOn)}` : "with the payment"}</td>
+                      <td className="py-2 text-right tabular-nums">{formatAmount(line.amount)}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
           )}
+          {payment.refunded.gt(0) ? (
+            <p className="mt-3 text-sm">
+              Given back by the supplier: <span className="tabular-nums">{formatAmount(payment.refunded)}</span> (Purchases, Money back).
+            </p>
+          ) : null}
           {payment.status !== "draft" ? (
             <p className="mt-3 text-sm">
               {posted ? "Left as an advance" : "Was left as an advance"}:{" "}
@@ -322,7 +371,33 @@ export async function PaymentScreen({ params, searchParams }: { params: Promise<
           </Card>
         ) : null}
 
-        {posted && manage ? (
+        {posted && manage && payment.advance.gt(0) && payment.openingOwed.length > 0 ? (
+          <Card title="Set the advance against opening bills">
+            <OpeningAdvanceForm action={applyOpeningAction.bind(null, payment.id, loadedAt)} bills={openingRows(payment.openingOwed)} left={payment.advance.toFixed(2)} today={today} />
+          </Card>
+        ) : null}
+
+        {posted && manage && payment.cheque?.status === "issued" ? (
+          <Card title="The cheque">
+            <div className="flex flex-col gap-5">
+              <div>
+                <p className="mb-3 text-sm text-muted-foreground">When the bank has paid the cheque: the money leaves the bank account on that day, the line bank reconciliation matches.</p>
+                <ActionForm action={clearChequeAction.bind(null, payment.id, `/purchases/payments/${payment.id}`)} submitLabel="Mark the cheque cleared" className="max-w-md">
+                  <Field label="Paid by the bank on" name="date" id="clear-date" type="date" defaultValue={today < payment.cheque.date ? payment.cheque.date : today} required />
+                </ActionForm>
+              </div>
+              <div>
+                <p className="mb-3 text-sm text-muted-foreground">A cheque stopped, lost or never presented: the payment is cancelled on the day given, the supplier is owed again, and it keeps its number, marked cancelled, with the reason.</p>
+                <ActionForm action={stopChequeAction.bind(null, payment.id, `/purchases/payments/${payment.id}`)} submitLabel="Stop the cheque" className="max-w-md">
+                  <Field label="Stopped on" name="date" id="stop-date" type="date" defaultValue={today} required />
+                  <Field label="Reason" name="reason" id="stop-reason" required maxLength={300} autoComplete="off" placeholder="Such as: supplier lost the cheque" />
+                </ActionForm>
+              </div>
+            </div>
+          </Card>
+        ) : null}
+
+        {posted && manage && !payment.cheque ? (
           <Card title="Cancel this payment">
             <p className="mb-3 text-sm text-muted-foreground">For a payment entered by mistake. Everything it posted is reversed on the day given, the bills it settled are owed again, and it keeps its number, marked cancelled, with the reason.</p>
             <ActionForm action={cancelPaymentAction.bind(null, payment.id, loadedAt)} submitLabel="Cancel payment" className="max-w-md">

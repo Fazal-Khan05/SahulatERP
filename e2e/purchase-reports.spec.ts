@@ -64,7 +64,16 @@ test("an owner reads what is owed to suppliers and what was withheld from them, 
   // The Reports page lists the buying reports.
   await page.goto("/reports");
   const listed = page.getByRole("list", { name: "Purchases" });
-  await expect(listed.getByRole("link")).toHaveText(["Aged payables", "Supplier statement", "Withholding register", "Statement of tax withheld (section 165)", "Goods received, not yet billed"]);
+  await expect(listed.getByRole("link")).toHaveText([
+    "Aged payables",
+    "Supplier statement",
+    "Withholding register",
+    "Statement of tax withheld (section 165)",
+    "Purchases by supplier",
+    "Purchases by item",
+    "Purchase register",
+    "Goods received, not yet billed",
+  ]);
 
   // Aged payables: 90,000 owed, and the books say the same.
   await listed.getByRole("link", { name: "Aged payables" }).click();

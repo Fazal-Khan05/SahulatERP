@@ -285,7 +285,8 @@ describe.skipIf(!hasDb)("supplier payments, advances and challans", { timeout: 6
   it("lets the app's role write nothing that only the functions may write, and keeps payments to those who keep the books", async () => {
     const bill = await billed(plain, "1", "300");
     const draft = await savePaymentDraft(as.accountant, null, payment(plain, { amount: "300", allocations: [{ billId: bill.id, amount: "300" }] }));
-    const [done] = await admin<{ id: string; journal_id: string }[]>`select id, journal_id from public.supplier_payments where tenant_id = ${tenantA} and status = 'posted' limit 1`;
+    const [done] = await admin<{ id: string; journal_id: string }[]>`select id, journal_id from public.supplier_payments p where tenant_id = ${tenantA} and status = 'posted'
+      and exists (select 1 from public.supplier_payment_allocations a where a.payment_id = p.id) order by p.created_at limit 1`;
     const me = userIds.owner;
     // A payment's status, number and journal; who cancelled it and why.
     for (const change of [sql`status = 'posted'`, sql`number = 'PV-2627-99999'`, sql`journal_id = ${done.journal_id}`, sql`cancel_reason = 'x'`]) {

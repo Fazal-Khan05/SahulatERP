@@ -63,26 +63,42 @@ async function agedPayables(tx: Tx, ctx: TenantContext, filter: PurchaseFilter):
       ? Promise.resolve([])
       : tx.execute<{ supplier_id: string; supplier_name: string; document: string; date: string; due: string; owed: string }>(sql`
           select s.id as supplier_id, s.name as supplier_name, 'Opening: ' || o.document_number as document, o.document_date::text as date,
-                 coalesce(o.due_date, o.document_date)::text as due, o.credit::text as owed
+                 coalesce(o.due_date, o.document_date)::text as due, (o.credit - paid.amount)::text as owed
           from public.opening_balances o
           join public.opening_entries e on e.tenant_id = o.tenant_id and e.id = o.opening_entry_id
           join public.suppliers s on s.tenant_id = o.tenant_id and s.id = o.supplier_id
+          -- What payments had set against the opening bill by the day (Batch C).
+          cross join lateral (
+            select coalesce(sum(x.amount), 0) as amount from public.supplier_opening_settlements x
+            join public.supplier_payments p on p.tenant_id = x.tenant_id and p.id = x.payment_id
+            where x.tenant_id = o.tenant_id and x.opening_balance_id = o.id and x.applied_on is not null and x.applied_on <= ${on}::date and ${counted}) paid
           where o.tenant_id = ${ctx.tenantId} and o.kind = 'payable' and e.status = 'posted' and e.opening_date <= ${on}::date
             and (${filter.supplierId}::uuid is null or o.supplier_id = ${filter.supplierId}::uuid)
+            and o.credit <> paid.amount
           order by o.document_date, o.document_number`),
     tx.execute<{ supplier_id: string; supplier_name: string; advances: string; credits: string }>(sql`
       select s.id as supplier_id, s.name as supplier_name,
         coalesce((
           select sum(p.amount - coalesce((
             select sum(a.amount) from public.supplier_payment_allocations a
-            where a.tenant_id = p.tenant_id and a.payment_id = p.id and coalesce(a.applied_on, p.payment_date) <= ${on}::date), 0))
+            where a.tenant_id = p.tenant_id and a.payment_id = p.id and coalesce(a.applied_on, p.payment_date) <= ${on}::date), 0)
+            -- Set against opening bills, and given back (Batch C), by the day.
+            - coalesce((
+            select sum(x.amount) from public.supplier_opening_settlements x
+            where x.tenant_id = p.tenant_id and x.payment_id = p.id and x.applied_on is not null and x.applied_on <= ${on}::date), 0)
+            - coalesce((
+            select sum(x.amount) from public.supplier_refund_sources x join public.supplier_refunds f on f.tenant_id = x.tenant_id and f.id = x.refund_id
+            where x.tenant_id = p.tenant_id and x.payment_id = p.id and f.refund_date <= ${on}::date and (f.status = 'posted' or f.cancelled_on > ${on}::date)), 0))
           from public.supplier_payments p
           where p.tenant_id = s.tenant_id and p.supplier_id = s.id and ${counted} and p.payment_date <= ${on}::date
             and (${filter.branchId}::uuid is null or p.branch_id = ${filter.branchId}::uuid)), 0)::text as advances,
         coalesce((
           select sum(r.credit - coalesce((
             select sum(a.amount) from public.supplier_return_allocations a
-            where a.tenant_id = r.tenant_id and a.return_id = r.id and a.applied_on <= ${on}::date), 0))
+            where a.tenant_id = r.tenant_id and a.return_id = r.id and a.applied_on <= ${on}::date), 0)
+            - coalesce((
+            select sum(x.amount) from public.supplier_refund_sources x join public.supplier_refunds f on f.tenant_id = x.tenant_id and f.id = x.refund_id
+            where x.tenant_id = r.tenant_id and x.return_id = r.id and f.refund_date <= ${on}::date and (f.status = 'posted' or f.cancelled_on > ${on}::date)), 0))
           from public.supplier_returns r
           where r.tenant_id = s.tenant_id and r.supplier_id = s.id and r.status = 'posted' and r.return_date <= ${on}::date
             and (${filter.branchId}::uuid is null or r.branch_id = ${filter.branchId}::uuid)), 0)::text as credits
@@ -107,6 +123,7 @@ const DOCUMENT_WORDS: Record<string, string> = {
   supplier_bill: "Bill",
   supplier_payment: "Payment",
   supplier_return: "Goods sent back",
+  supplier_refund: "Money back",
   opening_balance: "Opening balance",
   reversal: "Cancelled",
   manual: "Journal",

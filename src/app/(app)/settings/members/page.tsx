@@ -23,11 +23,11 @@ export default function MembersPage() {
 }
 
 /** The role and branch fields, shared by the invitation and by a change to a member. */
-function RoleAndBranches({ idPrefix, role, branchIds, branches }: { idPrefix: string; role: MemberRole | ""; branchIds: string[] | null; branches: { id: string; name: string }[] }) {
+function RoleAndBranches({ idPrefix, role, branchIds, branches, roleLabel = "Role" }: { idPrefix: string; role: MemberRole | ""; branchIds: string[] | null; branches: { id: string; name: string }[]; roleLabel?: string }) {
   return (
     <>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${idPrefix}-role`}>Role</Label>
+        <Label htmlFor={`${idPrefix}-role`}>{roleLabel}</Label>
         <select id={`${idPrefix}-role`} name="role" required defaultValue={role} className={SELECT}>
           <option value="" disabled>
             Choose a role
@@ -117,7 +117,7 @@ async function Members() {
                               <summary className="cursor-pointer text-sm underline-offset-4 hover:underline">Role and branches</summary>
                               <div className="mt-2 max-w-sm">
                                 <ActionForm action={changeMemberAction.bind(null, member.userId)} submitLabel="Save">
-                                  <RoleAndBranches idPrefix={`m-${member.userId}`} role={member.role} branchIds={member.branchIds} branches={branches} />
+                                  <RoleAndBranches idPrefix={`m-${member.userId}`} role={member.role} branchIds={member.branchIds} branches={branches} roleLabel="New role" />
                                   {lastOwner ? <p className="text-sm text-muted-foreground">The only active owner stays an owner.</p> : null}
                                 </ActionForm>
                               </div>

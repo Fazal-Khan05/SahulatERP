@@ -220,11 +220,11 @@ test("the invite action refuses a branch that belongs to another company", async
   await signIn(page, ownerA);
   await page.goto("/settings/members");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Role").selectOption({ label: "Auditor" });
+  await page.getByLabel("Role", { exact: true }).selectOption({ label: "Auditor" });
   await page.getByLabel("Only these").check();
   await expect(page.getByRole("button", { name: "Invite" })).toBeEnabled();
   // A branch id from the other company, added to the form the way a tampered request would.
-  await page.getByLabel("Role").evaluate((field, forged) => {
+  await page.getByLabel("Role", { exact: true }).evaluate((field, forged) => {
     const input = document.createElement("input");
     input.type = "hidden";
     input.name = "branchIds";
@@ -265,7 +265,7 @@ test("an invited member chooses a password and sees only the branch they were gi
   await signIn(page, ownerA);
   await page.goto("/settings/members");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Role").selectOption({ label: "Salesperson" });
+  await page.getByLabel("Role", { exact: true }).selectOption({ label: "Salesperson" });
   await page.getByLabel("Only these").check();
   await page.getByLabel("Alpha Karachi").check();
   await page.getByRole("button", { name: "Invite" }).click();
@@ -329,7 +329,7 @@ test("someone who already has an account is not added to a company behind their 
   await signIn(page, ownerA);
   await page.goto("/settings/members");
   await page.getByLabel("Email").fill(ownerB.email);
-  await page.getByLabel("Role").selectOption({ label: "Accountant" });
+  await page.getByLabel("Role", { exact: true }).selectOption({ label: "Accountant" });
   await page.getByRole("button", { name: "Invite" }).click();
   await expect(page.getByRole("list", { name: "Pending invitations" })).toContainText(ownerB.email);
 

@@ -15,6 +15,9 @@ import { formatIsoDate } from "@/modules/currencies/rules";
 import { getCustomerRecovery } from "@/modules/recovery/queries";
 import { OVERDUE_BANDS, daysBetween } from "@/modules/recovery/rules";
 import { can } from "@/modules/tenant/rules";
+import { WhatsAppShare } from "@/modules/whatsapp-share/button";
+import { getShareFacts } from "@/modules/whatsapp-share/queries";
+import { reminderMessage } from "@/modules/whatsapp-share/rules";
 import { addFollowUpAction, addPromiseAction } from "../../_parts/actions";
 import { PromisePill, Refused, Sections, recoveryRefusal } from "../../_parts/parts";
 
@@ -37,6 +40,9 @@ async function CustomerRecovery({ params }: { params: Promise<{ id: string }> })
   const page = await getCustomerRecovery(session, id, today);
   if (!page) notFound();
   const writer = can(session.role, "recovery.manage");
+  // A reminder to share by WhatsApp when something is past due: the oldest overdue item is named.
+  const oldest = page.items.filter((item) => item.outstanding.gt(0) && item.dueDate < today).sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0))[0];
+  const share = oldest ? await getShareFacts(session, page.id) : null;
   return (
     <>
       <PageHead title={page.name} sub={`${formatAmount(page.ageing.total)} owed, ${formatAmount(page.ageing.overdue)} of it overdue`} />
@@ -82,9 +88,20 @@ async function CustomerRecovery({ params }: { params: Promise<{ id: string }> })
               </table>
             </div>
           )}
-          <Link href={`/recovery/statements?customer=${page.id}`} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-4" })}>
-            Statement
-          </Link>
+          <div className="mt-4 flex flex-wrap items-start gap-2">
+            <Link href={`/recovery/statements?customer=${page.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Statement
+            </Link>
+            {oldest && share ? (
+              <WhatsAppShare
+                size="sm"
+                label="Remind by WhatsApp"
+                testId="reminder-whatsapp"
+                phone={share.phone}
+                message={reminderMessage({ company: session.tenantName, customer: page.name, currency: share.baseCurrency, overdue: page.ageing.overdue, oldestNumber: oldest.number, oldestDueDate: oldest.dueDate })}
+              />
+            ) : null}
+          </div>
         </Card>
 
         <Card title="Promises to pay">

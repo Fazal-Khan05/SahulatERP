@@ -15,6 +15,9 @@ import { printable, printTitle, showsPrices } from "@/modules/sales-print/rules"
 import { getTimeline } from "@/modules/sales-timeline/queries";
 import type { SalesDocument } from "@/modules/sales/queries";
 import { can } from "@/modules/tenant/rules";
+import { WhatsAppShare } from "@/modules/whatsapp-share/button";
+import { getCustomerPhone } from "@/modules/whatsapp-share/queries";
+import { invoiceMessage } from "@/modules/whatsapp-share/rules";
 import { emailSalesAction, settleEmailAction } from "./output-actions";
 
 type Document = SalesDocument & { madeFrom: { kind: SalesDocument["kind"]; number: string | null }[] };
@@ -26,7 +29,10 @@ type Document = SalesDocument & { madeFrom: { kind: SalesDocument["kind"]; numbe
 export async function DocumentOutput({ session, document }: { session: TenantSession; document: Document }) {
   const numbered = document.number !== null && printable(document.status);
   const emailer = numbered && document.status === "submitted" && can(session.role, "sales.email");
-  const [events, customerEmail] = await Promise.all([getTimeline(session, document), emailer ? getCustomerEmail(session, document.customerId) : null]);
+  // A posted invoice can also be shared by WhatsApp, by whoever can read it: a message typed into
+  // WhatsApp, sent by the person themselves, with no file or public link.
+  const sharer = document.kind === "invoice" && document.status === "submitted" && document.number !== null;
+  const [events, customerEmail, customerPhone] = await Promise.all([getTimeline(session, document), emailer ? getCustomerEmail(session, document.customerId) : null, sharer ? getCustomerPhone(session, document.customerId) : null]);
   const sender = emailer ? mailSenderFromEnvironment() : null;
   const settler = can(session.role, "sales.email");
   const title = printTitle(document.kind, document.taxed);
@@ -53,6 +59,12 @@ export async function DocumentOutput({ session, document }: { session: TenantSes
             <a href={`/print/sales/${document.id}/pdf`} className={buttonVariants({ variant: "outline" })} data-testid="pdf-link">
               Download PDF
             </a>
+            {sharer && document.number ? (
+              <WhatsAppShare
+                phone={customerPhone}
+                message={invoiceMessage({ company: session.tenantName, customer: document.customerName, number: document.number, currency: document.currency, total: document.totals.total, dueDate: document.dueDate })}
+              />
+            ) : null}
           </div>
           {emailer && draft ? (
             <div className="mt-5 border-t pt-4">

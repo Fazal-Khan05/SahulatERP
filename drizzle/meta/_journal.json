@@ -351,6 +351,13 @@
       "when": 1795723473145,
       "tag": "0049_money_in_out",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796224941353,
+      "tag": "0050_customer_refunds_write_offs",
+      "breakpoints": true
     }
   ]
 }

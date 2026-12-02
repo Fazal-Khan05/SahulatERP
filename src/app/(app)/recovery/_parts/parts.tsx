@@ -22,7 +22,7 @@ export function Refused({ title, reason }: { title: string; reason: string }) {
   );
 }
 
-type Section = "/recovery/overdue" | "/recovery/follow-ups" | "/recovery/statements" | "/recovery/ageing";
+type Section = "/recovery/overdue" | "/recovery/follow-ups" | "/recovery/statements" | "/recovery/ageing" | "/recovery/refunds" | "/recovery/write-offs";
 
 /** The recovery screens, and the receipts screens for those who read them, as a row of links. */
 export function Sections({ session, current }: { session: TenantSession; current: Section | null }) {
@@ -33,6 +33,9 @@ export function Sections({ session, current }: { session: TenantSession; current
     ["/recovery/ageing", "Aged receivables"],
   ];
   if (can(session.role, "receipt.read")) links.push(["/receipts", "Receipts"], ["/receipts/cheques", "Cheques"]);
+  // Batch D: refunds and bad debts belong to the whole company.
+  if (session.branchIds === null && can(session.role, "customer_refund.read")) links.push(["/recovery/refunds", "Refunds"]);
+  if (session.branchIds === null && can(session.role, "bad_debt.read")) links.push(["/recovery/write-offs", "Bad debts"]);
   return (
     <nav aria-label="Collections" className="mb-4 flex flex-wrap gap-1">
       {links.map(([href, label]) => (

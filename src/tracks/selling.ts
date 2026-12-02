@@ -42,6 +42,13 @@ export const permissions = {
   // the branches they work in; costs and margins only for those who already read item profit
   // (stock.cost.read). A salesperson sees their own orders, never the company's sales.
   "sales_report.read": ["owner", "accountant", "auditor", "sales_manager"],
+  // Batch D. Paying a customer's credit back, and writing off a bad debt: the owner or an
+  // accountant who works in every branch; the auditor reads them. The policies and functions in
+  // drizzle/0050_customer_refunds_write_offs.sql name the same roles.
+  "customer_refund.read": ["owner", "accountant", "auditor"],
+  "customer_refund.manage": ["owner", "accountant"],
+  "bad_debt.read": ["owner", "accountant", "auditor"],
+  "bad_debt.manage": ["owner", "accountant"],
 } as const satisfies TrackPermissions;
 
 /**
@@ -62,13 +69,20 @@ export const links = {
  * Locked accounts this track adds, by what each is for. The account itself is added in the
  * step's migration with a function app.chart_extra_<name>().
  */
-export const controls = {} as const satisfies Record<string, string>;
+export const controls = {
+  // Batch D: what customers owed that will not be collected, written off.
+  bad_debts: "Bad debts",
+} as const satisfies Record<string, string>;
 
 /**
  * Kinds of document this track numbers, by their two letters. The migration adds a function
  * app.document_type_<letters>() for each.
  */
-export const documents = {} as const satisfies Record<string, string>;
+export const documents = {
+  // Batch D: money paid back to a customer, and a bad debt written off.
+  CR: "Customer refund",
+  BD: "Bad debt write-off",
+} as const satisfies Record<string, string>;
 
 /** This track's reports, listed on the Reports page under headings of its own. */
 export const reports: readonly ReportSection[] = [

@@ -351,13 +351,6 @@
       "when": 1795723473145,
       "tag": "0049_money_in_out",
       "breakpoints": true
-    },
-    {
-      "idx": 50,
-      "version": "7",
-      "when": 1796224265606,
-      "tag": "0050_supplier_side",
-      "breakpoints": true
     }
   ]
 }

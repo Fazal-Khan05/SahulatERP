@@ -9,7 +9,7 @@ import { todayIso } from "@/lib/format";
 import { AMOUNT_SCALE, formatAmount } from "@/lib/money";
 import { formatIsoDate } from "@/modules/currencies/rules";
 import { listAccounts } from "@/modules/ledger/queries";
-import { JOURNAL_SOURCES, visibleAccounts } from "@/modules/ledger/rules";
+import { MANUAL_JOURNAL_BLOCKED, visibleAccounts } from "@/modules/ledger/rules";
 import { getManualJournal, listManualJournals, postProblem, type ManualJournal } from "@/modules/manual-journals/queries";
 import { STATUS_LABELS, draftTotals, type ManualJournalStatus } from "@/modules/manual-journals/rules";
 import { getCompanySetup } from "@/modules/setup/queries";
@@ -98,7 +98,7 @@ export async function JournalsScreen() {
  */
 async function formChoices(session: Awaited<ReturnType<typeof requireTenant>>, keep: readonly { accountId: string; accountCode: string; accountName: string }[] = []) {
   const [chart, setup, branches] = await Promise.all([listAccounts(session), getCompanySetup(session), listBranches(session)]);
-  const blocked: readonly string[] = JOURNAL_SOURCES.manual_journal.blockedControls;
+  const blocked = MANUAL_JOURNAL_BLOCKED;
   const offered = visibleAccounts(chart, setup?.salesTaxRegistered ?? true)
     .filter((account) => !account.isGroup && account.archivedAt === null && !blocked.includes(account.controlType ?? ""))
     .map((account) => ({ id: account.id, label: `${account.code} ${account.name}` }));

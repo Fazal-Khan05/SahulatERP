@@ -190,7 +190,7 @@ describe.skipIf(!hasDb)("stock transfers, adjustments, opening stock and counts"
     await expect(postTransfer(as.warehouse_manager, id)).rejects.toThrow("This transfer is already posted.");
     await expect(discardTransfer(as.owner, id)).rejects.toThrow("This transfer is posted and cannot be removed.");
 
-    // A transfer stays inside one branch for now: between branches each branch's books would need an entry of their own.
+    // An ordinary transfer stays inside one branch: between branches, goods are sent and received (src/modules/branch-transfers).
     await expect(saveTransferDraft(as.owner, null, { date: D, fromWarehouseId: mainWarehouse, toWarehouseId: northWarehouse, lines: [{ itemCode: "HL-1", quantity: "1" }] })).rejects.toThrow("These two warehouses belong to different branches.");
     const across = randomUUID();
     const [helmet] = await admin<{ id: string }[]>`select id from public.items where tenant_id = ${tenantA} and code = 'HL-1'`;

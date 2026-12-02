@@ -351,6 +351,13 @@
       "when": 1795723473145,
       "tag": "0049_money_in_out",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796224204676,
+      "tag": "0050_branch_transfers_members",
+      "breakpoints": true
     }
   ]
 }

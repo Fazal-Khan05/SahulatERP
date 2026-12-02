@@ -64,13 +64,15 @@ export const links = {
 export const controls = {
   // Step 25. Where a supplier's bill differs from what its goods came into stock at.
   purchase_price_difference: "Purchase price differences",
+  // Batch E. Stock sent from one branch and not yet received by another (drizzle/0050).
+  branch_transfers: "Stock moving between branches",
 } as const satisfies Record<string, string>;
 
 /**
  * Kinds of document this track numbers, by their two letters. The migration adds a function
  * app.document_type_<letters>() for each.
  */
-export const documents = { SC: "Stock count", WC: "Withholding challan", SH: "Shipment" } as const satisfies Record<string, string>;
+export const documents = { SC: "Stock count", WC: "Withholding challan", SH: "Shipment", BT: "Stock transfer between branches" } as const satisfies Record<string, string>;
 
 /** This track's reports, listed on the Reports page under headings of its own. */
 export const reports: readonly ReportSection[] = [

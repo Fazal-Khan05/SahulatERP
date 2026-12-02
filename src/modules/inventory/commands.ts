@@ -58,7 +58,7 @@ async function requireWarehouse(tx: Tx, ctx: TenantContext, id: string, refusal:
   return found;
 }
 
-const BETWEEN_BRANCHES = "These two warehouses belong to different branches. Transfers between branches are not available yet; a transfer stays inside one branch.";
+const BETWEEN_BRANCHES = "These two warehouses belong to different branches. To move goods to another branch, use Send to another branch on the transfers page.";
 
 /** Each line with its item, found by the code typed. An unknown or archived code is refused by line. */
 async function withItems<T extends { itemCode: string }>(tx: Tx, ctx: TenantContext, lines: readonly T[], allowArchived: boolean): Promise<(T & { itemId: string })[]> {

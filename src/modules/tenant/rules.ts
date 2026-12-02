@@ -41,6 +41,8 @@ export const CORE_PERMISSIONS = {
   "branch.create": ["owner"],
   "member.read": ["owner", "auditor"],
   "member.invite": ["owner"],
+  // Changing a member's role or branches, and deactivating or reactivating them.
+  "member.manage": ["owner"],
   "audit.read": ["owner", "auditor"],
   "file.read": ["owner", "auditor"],
   "file.upload": ["owner"],
@@ -195,6 +197,19 @@ export const inviteSchema = z
   });
 
 export type InviteInput = z.infer<typeof inviteSchema>;
+
+/** A member's new role and branches, as the owner chose them on the Members screen. */
+export const memberChangeSchema = z
+  .object({
+    userId: z.uuid("Choose a member from the list."),
+    role: z.enum(MEMBER_ROLES, "Choose a role."),
+    // null = every branch.
+    branchIds: z.array(z.uuid()).min(1, "Choose at least one branch, or all branches.").nullable(),
+  })
+  .refine((v) => v.role !== "owner" || v.branchIds === null, {
+    message: "An owner always has every branch.",
+    path: ["branchIds"],
+  });
 
 export function firstIssue(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Check the form and try again.";

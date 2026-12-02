@@ -10,7 +10,7 @@ import { adminSql, deleteTenants, hasAdminDb, type AdminSql } from "../../../tes
 import { postBacked, reverseBacked } from "../../../tests/support/journal";
 import { addAccount, deleteAccount, seedAccounts, setAccountArchived } from "./commands";
 import { getJournal, listAccounts } from "./queries";
-import { JOURNAL_SOURCES, type AccountNode, type JournalLineInput } from "./rules";
+import { JOURNAL_SOURCES, MANUAL_JOURNAL_BLOCKED, type AccountNode, type JournalLineInput } from "./rules";
 import { journalLines, journals } from "./schema";
 
 // The posting engine against a real database, through the app's own path (app_runtime,
@@ -104,7 +104,7 @@ describe.skipIf(!hasDb)("the posting engine", () => {
     const random = randomSource(20261113);
     const int = (from: number, to: number) => from + Math.floor(random() * (to - from + 1));
     // Any account a manual journal may touch: not a heading, not receivables, payables or stock.
-    const blocked: readonly string[] = JOURNAL_SOURCES.manual_journal.blockedControls;
+    const blocked = MANUAL_JOURNAL_BLOCKED;
     const postable = chart.filter((a) => !a.isGroup && !blocked.includes(a.controlType ?? ""));
     const periods = await listFiscalPeriods(as.owner);
     const amount = () => d(int(1, 99_999_999)).div(10 ** int(0, 4)).toDecimalPlaces(4, Decimal.ROUND_DOWN).plus("0.0001");

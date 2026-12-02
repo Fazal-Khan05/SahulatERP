@@ -11,6 +11,9 @@ import { todayIso } from "@/lib/format";
 import { findRecoveryCustomers, getCustomerStatement } from "@/modules/recovery/queries";
 import { readPeriod } from "@/modules/recovery/rules";
 import { mailSenderFromEnvironment } from "@/modules/sales-email/sender";
+import { WhatsAppShare } from "@/modules/whatsapp-share/button";
+import { getShareFacts } from "@/modules/whatsapp-share/queries";
+import { statementMessage } from "@/modules/whatsapp-share/rules";
 import { Refused, Sections, StatementBody, recoveryRefusal } from "../_parts/parts";
 
 export const metadata: Metadata = { title: "Customer statements" };
@@ -34,7 +37,7 @@ async function Statements({ searchParams }: { searchParams: Promise<Record<strin
   const period = readPeriod(raw, today);
   const customerId = one(raw.customer);
   const search = one(raw.q);
-  const [found, data] = await Promise.all([customerId ? [] : findRecoveryCustomers(session, search), customerId ? getCustomerStatement(session, customerId, period) : null]);
+  const [found, data, share] = await Promise.all([customerId ? [] : findRecoveryCustomers(session, search), customerId ? getCustomerStatement(session, customerId, period) : null, customerId ? getShareFacts(session, customerId) : null]);
   const query = (extra: Record<string, string> = {}) => new URLSearchParams({ from: period.from, to: period.to, ...extra }).toString();
 
   return (
@@ -63,6 +66,14 @@ async function Statements({ searchParams }: { searchParams: Promise<Record<strin
                 <a href={`/print/statement/${data.customer.id}/pdf?${query()}`} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="statement-pdf">
                   Download PDF
                 </a>
+                {share ? (
+                  <WhatsAppShare
+                    size="sm"
+                    phone={share.phone}
+                    message={statementMessage({ company: session.tenantName, customer: data.customer.name, from: data.from, to: data.to, closing: data.statement.closing, currency: share.baseCurrency })}
+                    testId="statement-whatsapp"
+                  />
+                ) : null}
               </div>
               {mailSenderFromEnvironment() === null ? (
                 <p className="mb-4 text-sm text-muted-foreground" data-testid="email-not-set-up">

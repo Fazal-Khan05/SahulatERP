@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageLoading } from "@/components/page-loading";
-import { Card, Empty, PageHead } from "@/components/page-parts";
+import { Card, PageHead } from "@/components/page-parts";
 import { requireTenant } from "@/lib/auth/session";
 import { formatDay } from "@/lib/format";
 import { buttonVariants } from "@/components/ui/button";
 import { getCompanySetup } from "@/modules/setup/queries";
 import { ROLE_LABELS, can } from "@/modules/tenant/rules";
+import { NeedsAttention } from "./_home/needs-attention";
 import { OwnerFigures } from "./_home/owner-figures";
 
 export const metadata: Metadata = { title: "Home" };
@@ -57,14 +58,15 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
           <OwnerFigures session={session} raw={raw} />
         </Suspense>
       ) : null}
-      <Card title="Needs attention">
-        <Empty>Nothing needs your attention.</Empty>
-        <p className="text-center text-sm">
-          <Link href="/inbox" className="font-semibold text-primary hover:underline">
-            Open the list
-          </Link>
-        </p>
-      </Card>
+      <Suspense
+        fallback={
+          <Card title="Needs attention">
+            <p className="text-sm text-muted-foreground">Reading what is waiting…</p>
+          </Card>
+        }
+      >
+        <NeedsAttention session={session} />
+      </Suspense>
     </>
   );
 }

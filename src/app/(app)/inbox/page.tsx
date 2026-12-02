@@ -1,3 +1,4 @@
+import { ChevronRight, Inbox } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -33,13 +34,23 @@ async function InboxList() {
         {items.length === 0 ? (
           <Empty>Nothing needs your attention.</Empty>
         ) : (
-          <ul aria-label="Waiting on you" className="divide-y text-sm">
+          <ul aria-label="Waiting on you" className="flex flex-col gap-2 text-sm">
             {items.map((item) => (
-              <li key={item.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2.5">
-                <Link href={item.href} className="font-medium underline-offset-4 hover:underline">
-                  {item.title}
-                </Link>
-                <span className="text-muted-foreground">{item.detail}</span>
+              <li
+                key={item.key}
+                className="relative flex items-center gap-3.5 rounded-[14px] border border-[#f1f3f8] p-3 transition-colors duration-150 hover:border-[#e0e7ff] hover:bg-[#f8faff]"
+              >
+                <span aria-hidden="true" className="grid size-10 flex-none place-items-center rounded-xl bg-accent text-ink">
+                  <Inbox className="size-[19px]" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  {/* The whole row opens the screen, but the link is named by its words alone. */}
+                  <Link href={item.href} className="font-semibold text-foreground outline-none after:absolute after:inset-0 after:rounded-[14px] focus-visible:underline">
+                    {item.title}
+                  </Link>
+                  <span className="text-[13px] text-muted-foreground">{item.detail}</span>
+                </span>
+                <ChevronRight aria-hidden="true" className="size-4 flex-none text-slate-400" />
               </li>
             ))}
           </ul>

@@ -15,7 +15,7 @@ const ENDED: Record<string, string> = {
 export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-xl font-medium">Sign in</h1>
+      <h1 className="font-heading text-[26px] leading-tight font-extrabold tracking-[-0.02em]">Sign in</h1>
       <Suspense fallback={null}>
         <Ended searchParams={searchParams} />
       </Suspense>
@@ -23,7 +23,7 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
         <Field label="Email" name="email" type="email" autoComplete="email" required autoFocus />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />
       </ActionForm>
-      <Link href="/forgot-password" className="text-sm text-muted-foreground underline underline-offset-4">
+      <Link href="/forgot-password" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
         Forgot your password?
       </Link>
     </div>

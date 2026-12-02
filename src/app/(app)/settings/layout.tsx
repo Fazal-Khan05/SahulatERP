@@ -8,7 +8,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/settings">) {
   return (
     <>
       <PageHead title="Settings" />
-      <nav aria-label="Settings" className="mb-5 flex min-h-9 gap-1 overflow-x-auto">
+      <nav aria-label="Settings" className="rise mb-6 flex min-h-11 max-w-full gap-1 self-start overflow-x-auto rounded-xl bg-[#e9ecf5] p-1 sm:w-fit">
         <Suspense fallback={null}>
           <Tabs />
         </Suspense>

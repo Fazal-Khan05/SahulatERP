@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageHead } from "@/components/page-parts";
+import { PILL, PageHead } from "@/components/page-parts";
 import type { TenantSession } from "@/lib/auth/session";
 import { formatAmount } from "@/lib/money";
 import { formatIsoDate } from "@/modules/currencies/rules";
@@ -53,8 +53,8 @@ export function Sections({ session, current }: { session: TenantSession; current
 }
 
 export function PromisePill({ state }: { state: PromiseState }) {
-  const tone = state === "kept" ? "bg-accent text-accent-foreground" : state === "broken" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground";
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${tone}`}>{PROMISE_LABELS[state]}</span>;
+  const tone = state === "kept" ? PILL.good : state === "broken" ? PILL.bad : PILL.waiting;
+  return <span className={`rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${tone}`}>{PROMISE_LABELS[state]}</span>;
 }
 
 const balance = (amount: CustomerStatement["statement"]["closing"]) => (amount.isNegative() ? `${formatAmount(amount.abs())} in credit` : formatAmount(amount));

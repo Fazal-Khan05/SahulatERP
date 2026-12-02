@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
-import { Card, Empty, PageHead } from "@/components/page-parts";
+import { PILL, Card, Empty, PageHead } from "@/components/page-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { requireTenant, type TenantSession } from "@/lib/auth/session";
 import { todayIso } from "@/lib/format";
@@ -47,9 +47,9 @@ const COUNT_LABELS: Record<StockDocumentStatus, string> = { draft: "Being counte
 const KIND_LABELS: Record<AdjustmentKind, string> = { adjustment: "Adjustment", opening: "Opening stock" };
 
 function StatusPill({ status, labels = STATUS_LABELS, testId }: { status: StockDocumentStatus; labels?: Record<StockDocumentStatus, string>; testId?: string }) {
-  const tone = status === "posted" ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground";
+  const tone = status === "posted" ? PILL.good : PILL.quiet;
   return (
-    <span data-testid={testId} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>
+    <span data-testid={testId} className={`rounded-full px-2.5 py-1 text-xs font-bold ${tone}`}>
       {labels[status]}
     </span>
   );

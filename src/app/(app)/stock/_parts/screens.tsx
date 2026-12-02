@@ -36,6 +36,7 @@ import {
   startCountAction,
 } from "./actions";
 import { CountForm } from "./count-form";
+import { BranchTransfersCard } from "./branch-screens";
 import { StockLinesForm } from "./lines-form";
 import { OpeningImport } from "./opening-import";
 
@@ -228,6 +229,7 @@ export async function TransfersScreen() {
         )}
         {more ? <p className="mt-3 text-sm text-muted-foreground">Showing the newest 200 transfers.</p> : null}
       </Card>
+      <BranchTransfersCard session={session} />
     </>
   );
 }
@@ -248,7 +250,7 @@ export async function NewTransferScreen() {
   return (
     <>
       <Back href="/stock/transfers" label="Stock transfers" />
-      <PageHead title="New transfer" sub="The goods are in the other warehouse as soon as the transfer is posted. Both warehouses belong to the same branch." />
+      <PageHead title="New transfer" sub="The goods are in the other warehouse as soon as the transfer is posted. Both warehouses belong to the same branch; to another branch, use Send to another branch on the transfers page." />
       {choices.warehouses.length < 2 ? (
         <NeedsTwoWarehouses />
       ) : (

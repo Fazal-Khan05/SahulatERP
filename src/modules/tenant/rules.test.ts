@@ -11,6 +11,7 @@ import {
   companyNameSchema,
   emailSchema,
   inviteSchema,
+  memberChangeSchema,
   navFor,
   newPasswordSchema,
   productNameSchema,
@@ -390,5 +391,23 @@ describe("branding", () => {
     const big = new Uint8Array(LOGO_MAX_BYTES + 1);
     big.set(png);
     expect(checkLogo(big)).toEqual({ ok: false, reason: "The logo must be 256 KB or smaller." });
+  });
+});
+
+describe("memberChangeSchema", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const U = "22222222-2222-4222-8222-222222222222";
+  it("takes a member, a role and every branch or some", () => {
+    expect(memberChangeSchema.safeParse({ userId: U, role: "accountant", branchIds: null }).success).toBe(true);
+    expect(memberChangeSchema.safeParse({ userId: U, role: "warehouse_manager", branchIds: [A] }).success).toBe(true);
+  });
+  it("refuses an owner limited to some branches, an empty list, an unknown role and no member", () => {
+    expect(memberChangeSchema.safeParse({ userId: U, role: "owner", branchIds: [A] }).error?.issues[0].message).toBe("An owner always has every branch.");
+    expect(memberChangeSchema.safeParse({ userId: U, role: "salesperson", branchIds: [] }).error?.issues[0].message).toBe("Choose at least one branch, or all branches.");
+    expect(memberChangeSchema.safeParse({ userId: U, role: "king", branchIds: null }).success).toBe(false);
+    expect(memberChangeSchema.safeParse({ userId: "nobody", role: "auditor", branchIds: null }).success).toBe(false);
+  });
+  it("is the owner's alone", () => {
+    expect(MEMBER_ROLES.filter((role) => can(role, "member.manage"))).toEqual(["owner"]);
   });
 });

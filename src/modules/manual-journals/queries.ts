@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { isUuid, withTenant, type Tx } from "@/db";
 import { UserError } from "@/lib/errors";
 import { selectAccounts } from "@/modules/ledger/queries";
-import { JOURNAL_SOURCES, checkJournalLines } from "@/modules/ledger/rules";
+import { MANUAL_JOURNAL_BLOCKED, checkJournalLines } from "@/modules/ledger/rules";
 import { accounts } from "@/modules/ledger/schema";
 import { periodRefusal } from "@/modules/numbering/rules";
 import { fiscalPeriods } from "@/modules/numbering/schema";
@@ -123,7 +123,7 @@ export async function accountProblem(tx: Tx, ctx: TenantContext, draft: { lines:
   if (ids.some((id) => !isUuid(id))) return "An account on the journal is not in this company.";
   if (ids.length === 0) return null;
   const found = new Map((await selectAccounts(tx, ctx.tenantId, inArray(accounts.id, ids))).map((account) => [account.id, account]));
-  const blocked: readonly string[] = JOURNAL_SOURCES.manual_journal.blockedControls;
+  const blocked = MANUAL_JOURNAL_BLOCKED;
   for (const [index, line] of draft.lines.entries()) {
     const account = found.get(line.accountId);
     const at = `Line ${index + 1}`;

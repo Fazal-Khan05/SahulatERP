@@ -249,6 +249,15 @@ export const JOURNAL_SOURCES = {
   },
 } as const satisfies Record<string, { label: string; roles: readonly MemberRole[]; reversalRoles: readonly MemberRole[]; blockedControls: readonly ControlType[] }>;
 export type JournalSourceType = keyof typeof JOURNAL_SOURCES;
+
+/**
+ * Locked accounts that only their own documents post to, whatever kind of journal it is: the
+ * database refuses any other with a trigger of its own (Stock moving between branches, batch E,
+ * drizzle/0050_branch_transfers_members.sql), rather than through the list above.
+ */
+export const DOCUMENT_ONLY_CONTROLS = ["branch_transfers"] as const satisfies readonly ControlType[];
+/** The accounts a manual journal may not touch: the list above, and those only their documents post to. */
+export const MANUAL_JOURNAL_BLOCKED: readonly string[] = [...JOURNAL_SOURCES.manual_journal.blockedControls, ...DOCUMENT_ONLY_CONTROLS];
 export const isJournalSource = (value: unknown): value is JournalSourceType => typeof value === "string" && Object.hasOwn(JOURNAL_SOURCES, value);
 
 export const MAX_JOURNAL_LINES = 1000;

@@ -71,13 +71,13 @@ describe.skipIf(!hasDb)("the chart of accounts", () => {
     // Two clicks at the same moment make one chart, not two. The standard chart's 66 accounts,
     // Purchase price differences, which Step 25 adds with a function of its own, Employer EOBI and
     // social security, which Step 41 adds with one of its own, Loans and advances to staff,
-    // which Step 42 adds with another, and Bad debts, which batch D adds.
+    // which Step 42 adds with another, Bad debts, which batch D adds, and Stock moving between branches, which batch E adds.
     const twice = await Promise.all([seedAccounts(as.owner, "trading"), seedAccounts(as.owner, "trading")]);
-    expect(twice.map((r) => r.created).sort((a, b) => a - b)).toEqual([0, 70]);
+    expect(twice.map((r) => r.created).sort((a, b) => a - b)).toEqual([0, 71]);
     expect((await seedAccounts(as.owner, "trading")).created).toBe(0);
 
     const chart = await listAccounts(as.auditor);
-    expect(chart).toHaveLength(70);
+    expect(chart).toHaveLength(71);
     expect(chart.filter((a) => a.depth === 0).map((a) => `${a.code} ${a.name} ${a.type}`)).toEqual(["1000 Assets asset", "2000 Liabilities liability", "3000 Equity equity", "4000 Income income", "5000 Expenses expense"]);
     // Every account a posting must find is there once, locked; headings are locked too.
     const locked = chart.filter((a) => a.isControl && a.controlType !== null);
@@ -91,7 +91,7 @@ describe.skipIf(!hasDb)("the chart of accounts", () => {
     }
     expect(chart.find((a) => a.code === "1111")).toMatchObject({ name: "Cash in hand", controlType: "cash", isControl: false });
     const [audited] = await admin`select actor_role, after from public.audit_log where tenant_id = ${tenantA} and action = 'accounts.seed'`;
-    expect(audited).toEqual({ actor_role: "owner", after: { template: "trading", accounts: 70 } });
+    expect(audited).toEqual({ actor_role: "owner", after: { template: "trading", accounts: 71 } });
     // The other company has none, and sees none of these.
     expect(await hasAccounts(otherOwner)).toBe(false);
     expect(await withTenant(ownerB, tenantA, (tx) => tx.select().from(accounts))).toEqual([]);
@@ -321,8 +321,8 @@ describe.skipIf(!hasDb)("the chart of accounts", () => {
       language sql immutable as 'values (''2991'', ''Test payable'', ''liability'', ''2990'', false, true, ''zz_test''), (''2990'', ''Test heading'', ''liability'', ''2000'', true, true, null)'`);
     try {
       const { created } = await seedAccounts(ctx(ownerC, tenantC, "owner"), "trading");
-      // The standard chart, Step 25's, Step 41's, Step 42's and batch D's accounts, and the two more, the heading before the account beneath it.
-      expect(created).toBe(72);
+      // The standard chart, Step 25's, Step 41's, Step 42's and batch D's, batch E's accounts, and the two more, the heading before the account beneath it.
+      expect(created).toBe(73);
       const added = await admin`
         select a.code, a.name, a.is_control, a.control_type, p.code as parent
         from public.accounts a left join public.accounts p on p.tenant_id = a.tenant_id and p.id = a.parent_id

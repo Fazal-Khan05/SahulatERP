@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { audit, enterTenant, withTenant } from "@/db";
+import { audit, enterTenant, isUuid, withTenant } from "@/db";
 import { UserError, pgCode } from "@/lib/errors";
 import { selectMyMemberships } from "./queries";
 import {
@@ -12,6 +12,7 @@ import {
   companyNameSchema,
   firstIssue,
   inviteSchema,
+  memberChangeSchema,
   productNameSchema,
   resolveModules,
   type MembershipSummary,
@@ -101,6 +102,56 @@ export async function inviteMember(ctx: TenantContext, raw: unknown): Promise<{ 
   } catch (error) {
     if (pgCode(error) === UNIQUE_VIOLATION) throw new UserError("This person already has a pending invitation.");
     throw error;
+  }
+}
+
+/** What to tell an owner whose change to a member the database refused, or null for anything unexpected. */
+function memberRefusal(error: unknown): UserError | null {
+  const code = pgCode(error);
+  if (code === "SE081") return new UserError("That person is not a member of this company.");
+  if (code === "SE082") return new UserError("You cannot change your own role or branches, or deactivate yourself. Another owner can.");
+  if (code === "SE083") return new UserError("The company must keep at least one active owner. Make someone else an owner first.");
+  if (code === "SE084") return new UserError("Choose a role, and branches of this company or every branch. An owner always has every branch.");
+  if (code === "42501") return new UserError("Only an owner can change members.");
+  return null;
+}
+
+/**
+ * Changes a member's role and branches. The database's own function checks again that the caller
+ * is an owner, refuses an owner changing themselves and anything that leaves no active owner, and
+ * writes the audit row with before and after. Changing nothing writes nothing.
+ */
+export async function changeMember(ctx: TenantContext, raw: unknown): Promise<void> {
+  if (!can(ctx.role, "member.manage")) throw new UserError("Only an owner can change members.");
+  const input = memberChangeSchema.safeParse(raw);
+  if (!input.success) throw new UserError(firstIssue(input.error));
+  const { userId, role, branchIds } = input.data;
+  if (userId === ctx.userId) throw new UserError("You cannot change your own role or branches. Another owner can.");
+  try {
+    await withTenant(ctx.userId, ctx.tenantId, (tx) =>
+      tx.execute(sql`select app.change_member(${userId}::uuid, ${role}::public.member_role, ${branchIds === null ? null : `{${branchIds.join(",")}}`}::uuid[])`),
+    );
+  } catch (error) {
+    throw memberRefusal(error) ?? error;
+  }
+}
+
+/**
+ * Deactivates a member (`active` false) or lets them back in. A deactivated member keeps their
+ * history and can no longer enter the company: from their next request on, the database answers
+ * nothing for them in it (see drizzle/0050_branch_transfers_members.sql).
+ */
+export async function setMemberActive(ctx: TenantContext, rawUserId: unknown, active: boolean): Promise<void> {
+  if (!can(ctx.role, "member.manage")) throw new UserError("Only an owner can change members.");
+  // Arguments bound to a server action come back from the browser as it sent them.
+  if (typeof active !== "boolean") throw new UserError("Choose whether the member is active.");
+  if (!isUuid(rawUserId)) throw new UserError("Choose a member from the list.");
+  const userId = rawUserId;
+  if (userId === ctx.userId) throw new UserError("You cannot deactivate yourself. Another owner can.");
+  try {
+    await withTenant(ctx.userId, ctx.tenantId, (tx) => tx.execute(sql`select app.set_member_active(${userId}::uuid, ${active})`));
+  } catch (error) {
+    throw memberRefusal(error) ?? error;
   }
 }
 

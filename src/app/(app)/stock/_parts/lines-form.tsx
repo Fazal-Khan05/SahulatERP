@@ -12,9 +12,16 @@ type Reason = { value: string; label: string };
 
 export type StockLinesFormProps = {
   action: FormAction;
-  /** A transfer moves goods between two warehouses; the other two change what one warehouse holds. */
-  mode: "transfer" | "adjustment" | "opening";
+  /**
+   * A transfer moves goods between two warehouses (of one branch, or, as "branch", to another
+   * branch's, sent at once with no draft); the other two change what one warehouse holds.
+   */
+  mode: "transfer" | "branch" | "adjustment" | "opening";
   warehouses: Choice[];
+  /** Where goods may be sent, when that is not the same list as where they leave. */
+  toWarehouses?: Choice[];
+  /** Sent with the form, so that pressing the button twice sends one transfer. */
+  clientKey?: string;
   /** Every item that can be named, for the list offered under the code field and the name shown beside it. */
   items: { code: string; name: string; unit: string }[];
   reasons?: Reason[];
@@ -35,6 +42,7 @@ const EMPTY = { itemCode: "", direction: "in", quantity: "", unitCost: "" };
 const MIN_ROWS = 3;
 const WORDS = {
   transfer: { post: "Post transfer", note: "Such as: for the city counter" },
+  branch: { post: "Send", note: "Such as: lorry LES-1234, driver Aslam" },
   adjustment: { post: "Post adjustment", note: "Such as: dropped while unloading" },
   opening: { post: "Post opening stock", note: "Such as: counted on 30 June" },
 } as const;
@@ -44,7 +52,7 @@ const WORDS = {
  * the date, and a grid of lines, each an item by its code and a quantity. Rows can be added
  * and removed. The server reads and checks everything again.
  */
-export function StockLinesForm({ action, mode, warehouses, items, reasons = [], initial, refused }: StockLinesFormProps) {
+export function StockLinesForm({ action, mode, warehouses, toWarehouses, clientKey, items, reasons = [], initial, refused }: StockLinesFormProps) {
   const { state, ready, busy, run } = useFormAction(action);
   const nextKey = useRef(initial.lines.length + MIN_ROWS);
   const [rows, setRows] = useState<Row[]>(() => {
@@ -55,7 +63,8 @@ export function StockLinesForm({ action, mode, warehouses, items, reasons = [], 
   const [reason, setReason] = useState(initial.reason);
   const known = useMemo(() => new Map(items.map((item) => [item.code.toLowerCase(), item])), [items]);
   const set = (key: number, change: Partial<Row>) => setRows((all) => all.map((row) => (row.key === key ? { ...row, ...change } : row)));
-  const transfer = mode === "transfer";
+  const transfer = mode === "transfer" || mode === "branch";
+  const sendOnly = mode === "branch";
   const error = state.error ?? (state.message ? undefined : refused);
 
   return (
@@ -97,7 +106,7 @@ export function StockLinesForm({ action, mode, warehouses, items, reasons = [], 
             <Label htmlFor="toWarehouseId">To warehouse</Label>
             <select id="toWarehouseId" name="toWarehouseId" defaultValue={initial.toWarehouseId} required className={SELECT}>
               <option value="">Choose a warehouse</option>
-              {warehouses.map((warehouse) => (
+              {(toWarehouses ?? warehouses).map((warehouse) => (
                 <option key={warehouse.id} value={warehouse.id}>
                   {warehouse.name}
                 </option>
@@ -217,7 +226,15 @@ export function StockLinesForm({ action, mode, warehouses, items, reasons = [], 
           {state.message}
         </p>
       ) : null}
-      {/* Saving comes first in the page, so pressing Enter in a field saves the draft and never posts. */}
+      {sendOnly ? (
+        <div className="flex flex-wrap gap-2">
+          <input type="hidden" name="key" value={clientKey ?? ""} />
+          <Button type="submit" name="intent" value="post" disabled={!ready || busy}>
+            {busy ? "Working…" : WORDS[mode].post}
+          </Button>
+        </div>
+      ) : (
+      /* Saving comes first in the page, so pressing Enter in a field saves the draft and never posts. */
       <div className="flex flex-wrap gap-2">
         <Button type="submit" name="intent" value="save" variant="outline" disabled={!ready || busy} className="order-2">
           Save as draft
@@ -226,6 +243,7 @@ export function StockLinesForm({ action, mode, warehouses, items, reasons = [], 
           {busy ? "Working…" : WORDS[mode].post}
         </Button>
       </div>
+      )}
     </form>
   );
 }

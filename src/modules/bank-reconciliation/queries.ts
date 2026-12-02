@@ -49,10 +49,12 @@ export async function selectUnmatchedBooks(tx: Tx, tenantId: string, accountId: 
   // From sixty days before the first statement: older entries are in the bank's opening balance,
   // except a cheque still on its way, which is matched from here when it is presented.
   const rows = await tx.execute<{ id: string; date: string; amount: string; number: string | null; cheque: string | null; description: string | null; memo: string | null }>(sql`
-    select l.id, j.journal_date::text as date, (l.debit - l.credit)::text as amount, j.document_number as number, r.cheque_number as cheque, l.description, j.memo
+    select l.id, j.journal_date::text as date, (l.debit - l.credit)::text as amount, j.document_number as number, coalesce(r.cheque_number, c.cheque_number) as cheque, l.description, j.memo
     from public.journal_lines l
     join public.journals j on j.tenant_id = l.tenant_id and j.id = l.journal_id
     left join public.receipts r on r.tenant_id = j.tenant_id and r.id = j.source_id
+    -- A cheque issued to a supplier reaches the bank account when the bank pays it (Batch C).
+    left join public.supplier_cheques c on c.tenant_id = j.tenant_id and c.id = j.source_id and j.source_type = 'supplier_cheque_clearance'
     where l.tenant_id = ${tenantId} and l.account_id = ${accountId}
       and j.journal_date >= coalesce((select min(s.period_from) - 60 from public.bank_statements s where s.tenant_id = l.tenant_id and s.account_id = l.account_id), '-infinity'::date)
       and not exists (select 1 from public.bank_match_journal_lines m where m.tenant_id = l.tenant_id and m.journal_line_id = l.id)

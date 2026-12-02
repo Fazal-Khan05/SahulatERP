@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
@@ -39,7 +40,11 @@ async function Periods() {
       <Card title="Fiscal periods">
         <p className="mb-2 text-sm text-muted-foreground">
           A document can be written only into a month that is open here and not locked. Lock a month once its books are closed;
-          an owner can unlock it again.
+          an owner can unlock it again.{" "}
+          <Link href="/period-close" className="font-medium text-foreground underline-offset-4 hover:underline">
+            Period close
+          </Link>{" "}
+          checks a month from the books first, and closes the year.
         </p>
         {periods.length === 0 ? (
           <Empty>No fiscal year is open yet.</Empty>

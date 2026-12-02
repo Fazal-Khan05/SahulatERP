@@ -44,6 +44,16 @@ export async function openFiscalYear(ctx: TenantContext, raw: { month?: unknown;
 export async function setPeriodLocked(ctx: TenantContext, periodId: unknown, locked: boolean): Promise<void> {
   if (!can(ctx.role, "period.manage")) throw new UserError("Only an owner can lock or unlock a period.");
   if (!isUuid(periodId)) throw new UserError("That period is not in this company.");
+  try {
+    await lockOrUnlock(ctx, periodId, locked);
+  } catch (error) {
+    // A month of a closed year (drizzle/0053_period_close_fixed_assets.sql).
+    if (pgCode(error) === "SE401") throw new UserError("This month's year is closed. Undo the year's close under Period close before unlocking a month of it.");
+    throw error;
+  }
+}
+
+async function lockOrUnlock(ctx: TenantContext, periodId: string, locked: boolean): Promise<void> {
   await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const mine = and(eq(fiscalPeriods.tenantId, ctx.tenantId), eq(fiscalPeriods.id, periodId));
     const [period] = await tx.select({ startsOn: fiscalPeriods.startsOn, lockedAt: fiscalPeriods.lockedAt }).from(fiscalPeriods).where(mine).for("update");

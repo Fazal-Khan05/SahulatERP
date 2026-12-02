@@ -40,13 +40,48 @@ export function requireReportAccess(ctx: TenantContext): void {
  * debits and the credits from `from` to `to`. One branch's lines only, when a branch is given.
  * With `movementsOnly`, nothing before `from` is read and `before` is nil.
  */
-export async function selectTotals(tx: Tx, tenantId: string, range: { from: string; to: string; branchId: string | null; movementsOnly?: boolean }): Promise<Totals> {
+export async function selectTotals(
+  tx: Tx,
+  tenantId: string,
+  range: { from: string; to: string; branchId: string | null; movementsOnly?: boolean; yearCloses?: YearCloses },
+): Promise<Totals> {
   // Added up in the database in one pass (app.ledger_totals). A report of movements alone asks for no balance
   // before its period, and so reads nothing of the years before it.
   const rows = await tx.execute<{ account_id: string; before: string; debit: string; credit: string }>(sql`
     select account_id, before::text, debit::text, credit::text
     from app.ledger_totals(${range.from}::date, ${range.to}::date, ${range.branchId}::uuid, ${range.movementsOnly ? sql`'{}'::text[]` : sql`null::text[]`})`);
-  return new Map(rows.map((row): [string, AccountTotal] => [row.account_id, { before: new Decimal(row.before), debit: new Decimal(row.debit), credit: new Decimal(row.credit) }]));
+  const totals = new Map(rows.map((row): [string, AccountTotal] => [row.account_id, { before: new Decimal(row.before), debit: new Decimal(row.debit), credit: new Decimal(row.credit) }]));
+  return withoutYearCloses(tx, tenantId, range, totals, range.yearCloses ?? (range.movementsOnly ? "all" : "last-day"));
+}
+
+/**
+ * Which year-end closes (batch G) a report leaves out of its movements, with any reversal of one.
+ * "all": every close inside the period, for a report of profit (profit and loss, the retained
+ * earnings statement, the owner's figures), so a closed year's income and expenses still show.
+ * "last-day": only one dated on the period's last day, for a report of balances (balance sheet,
+ * trial balance): at a year's last day the year's profit still shows as this year's, while a
+ * period that runs past a year's end shows the balances after its close, as the general ledger
+ * does. A close dated before the period always stays in what came before it.
+ */
+export type YearCloses = "all" | "last-day";
+
+async function withoutYearCloses(tx: Tx, tenantId: string, range: { from: string; to: string; branchId: string | null }, totals: Map<string, AccountTotal>, which: YearCloses): Promise<Totals> {
+  // The closing journals belong to no branch, so a report for one branch has none.
+  if (range.branchId !== null) return totals;
+  const from = which === "all" ? range.from : range.to;
+  const closing = await tx.execute<{ account_id: string; debit: string; credit: string }>(sql`
+    select l.account_id, sum(l.debit)::text as debit, sum(l.credit)::text as credit
+    from public.journals j
+    join public.journal_lines l on l.tenant_id = j.tenant_id and l.journal_id = j.id
+    where j.tenant_id = ${tenantId} and j.journal_date between ${from}::date and ${range.to}::date
+      and (j.source_type = 'year_close'
+        or (j.source_type = 'reversal' and exists (select 1 from public.journals o where o.tenant_id = j.tenant_id and o.id = j.reverses_journal_id and o.source_type = 'year_close')))
+    group by l.account_id`);
+  for (const row of closing) {
+    const total = totals.get(row.account_id);
+    if (total) totals.set(row.account_id, { before: total.before, debit: total.debit.minus(row.debit), credit: total.credit.minus(row.credit) });
+  }
+  return totals;
 }
 
 /**
@@ -159,7 +194,7 @@ export async function getOwnerFigures(ctx: TenantContext, filter: ReportFilter):
       select account_id, before::text, debit::text, credit::text
       from app.ledger_totals(${filter.from}::date, ${filter.to}::date, ${filter.branchId}::uuid, '{cash,bank,ar,ap}'::text[])`);
     const totals = new Map(rows.map((row): [string, AccountTotal] => [row.account_id, { before: new Decimal(row.before), debit: new Decimal(row.debit), credit: new Decimal(row.credit) }]));
-    return ownerFigures(await reportAccounts(tx, ctx.tenantId), totals);
+    return ownerFigures(await reportAccounts(tx, ctx.tenantId), await withoutYearCloses(tx, ctx.tenantId, filter, totals, "all"));
   });
 }
 
@@ -239,7 +274,7 @@ export async function getRetainedEarnings(ctx: TenantContext, asAt: string, bran
 export async function getRetainedEarningsStatement(ctx: TenantContext, range: { from: string; to: string; branchId?: string | null }) {
   requireReportAccess(ctx);
   return withTenant(ctx.userId, ctx.tenantId, async (tx) =>
-    retainedEarningsStatement(await reportAccounts(tx, ctx.tenantId), await selectTotals(tx, ctx.tenantId, { from: range.from, to: range.to, branchId: range.branchId ?? null })),
+    retainedEarningsStatement(await reportAccounts(tx, ctx.tenantId), await selectTotals(tx, ctx.tenantId, { from: range.from, to: range.to, branchId: range.branchId ?? null, yearCloses: "all" })),
   );
 }
 

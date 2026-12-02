@@ -19,6 +19,7 @@ import { WhatsAppShare } from "@/modules/whatsapp-share/button";
 import { getShareFacts } from "@/modules/whatsapp-share/queries";
 import { reminderMessage } from "@/modules/whatsapp-share/rules";
 import { addFollowUpAction, addPromiseAction } from "../../_parts/actions";
+import { CustomerMoneyLinks } from "../../_parts/money-back";
 import { PromisePill, Refused, Sections, recoveryRefusal } from "../../_parts/parts";
 
 export const metadata: Metadata = { title: "Customer recovery" };
@@ -92,6 +93,7 @@ async function CustomerRecovery({ params }: { params: Promise<{ id: string }> })
             <Link href={`/recovery/statements?customer=${page.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
               Statement
             </Link>
+            <CustomerMoneyLinks session={session} customerId={page.id} />
             {oldest && share ? (
               <WhatsAppShare
                 size="sm"

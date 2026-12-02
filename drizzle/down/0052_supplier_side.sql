@@ -1,4 +1,4 @@
--- Reverses drizzle/0050_supplier_side.sql. Never run automatically. Run it by hand, as postgres, only
+-- Reverses drizzle/0052_supplier_side.sql. Never run automatically. Run it by hand, as postgres, only
 -- after showing it to the founder and getting a yes. It refuses once any company has written a
 -- cheque, set a payment against an opening bill, or recorded money back from a supplier: the
 -- journals those posted cannot be removed, and would be left with nothing to say where they came
@@ -56,5 +56,5 @@ DROP FUNCTION app.check_payment_left_after_allocation();
 DROP FUNCTION app.opening_payable_owed(uuid, uuid);
 DROP FUNCTION app.supplier_return_left(uuid, uuid);
 DROP FUNCTION app.supplier_payment_left(uuid, uuid);
-DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1796224265606;
+DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1796230625123;
 COMMIT;

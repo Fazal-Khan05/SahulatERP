@@ -365,6 +365,13 @@
       "when": 1796228250806,
       "tag": "0051_branch_transfers_members",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796230625123,
+      "tag": "0052_supplier_side",
+      "breakpoints": true
     }
   ]
 }

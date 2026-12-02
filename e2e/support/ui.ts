@@ -46,11 +46,22 @@ export const test = base.extend<{ failOnPageError: void }>({
   failOnPageError: [
     async ({ page }, use) => {
       const problems: string[] = [];
-      page.on("pageerror", (error) => problems.push(error.message));
+      // React reports this when a page is left while a streamed part of it is still on its way:
+      // a form that sends the browser to a new address (switching company does) over a slow link
+      // to the database. Only that is let pass: the same message with no page change after it,
+      // within a few seconds, still fails the test. A real server error shows its own message.
+      const ABORTED = /^The server could not finish this Suspense boundary/;
+      const aborted: number[] = [];
+      const navigations: number[] = [];
+      page.on("pageerror", (error) => (ABORTED.test(error.message) ? aborted.push(Date.now()) : problems.push(error.message)));
+      page.on("framenavigated", (frame) => {
+        if (frame === page.mainFrame()) navigations.push(Date.now());
+      });
       page.on("console", (message) => {
         if (message.type() === "error" && /hydrat/i.test(message.text())) problems.push(message.text().slice(0, 300));
       });
       await use();
+      for (const at of aborted) if (!navigations.some((when) => when >= at && when - at < 5_000)) problems.push("The server could not finish a Suspense boundary, and the page stayed");
       expect(problems, "errors raised in the page").toEqual([]);
     },
     { auto: true },

@@ -183,6 +183,9 @@ test("the switcher moves between the user's own companies and ignores a forged c
   await expect(page.getByTestId("company-name")).toHaveText(ALPHA_TWO);
   // A new company lands on the setup wizard; this test starts from Home, on a fresh page.
   await page.goto("/");
+  // Home streams its Needs attention card; against a far-away database it can still be loading
+  // when Switch reloads the page, which the browser reports as an aborted stream. Wait for it.
+  await expect(page.getByText("Reading what is waiting…")).toHaveCount(0);
 
   // A real switch.
   const switcher = page.getByLabel("Company");
@@ -190,6 +193,7 @@ test("the switcher moves between the user's own companies and ignores a forged c
   await switcher.selectOption({ label: ALPHA });
   await page.getByRole("button", { name: "Switch" }).click();
   await expect(page.getByTestId("company-name")).toHaveText(ALPHA);
+  await expect(page.getByText("Reading what is waiting…")).toHaveCount(0);
 
   // The same server action, handed the other owner's company id. Wait until the form is live,
   // so the change is made to the page React is running, not to markup it is about to take over.
@@ -211,6 +215,7 @@ test("the switcher moves between the user's own companies and ignores a forged c
   expect(stored?.value).toBe(tenantA);
   await expect(page.getByTestId("company-name")).toHaveText(ALPHA);
   await expect(page.getByText(BETA)).toHaveCount(0);
+  await expect(page.getByText("Reading what is waiting…")).toHaveCount(0);
   await page.goto("/settings/branches");
   await expect(page.getByText("Beta Lahore")).toHaveCount(0);
 });

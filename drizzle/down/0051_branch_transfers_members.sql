@@ -1,4 +1,4 @@
--- Reverses drizzle/0050_branch_transfers_members.sql. Never run automatically. Run it by hand, as
+-- Reverses drizzle/0051_branch_transfers_members.sql. Never run automatically. Run it by hand, as
 -- postgres, only after showing it to the founder and getting a yes. It refuses once any company
 -- has sent stock between branches or posted to Stock moving between branches: those stock moves
 -- and journals cannot be removed, and would be left with nothing to say where they came from.
@@ -31,5 +31,5 @@ DELETE FROM public.accounts a WHERE a.control_type = 'branch_transfers' AND a.co
 DROP FUNCTION app.chart_extra_stock_between_branches();
 DROP TABLE public.stock_branch_transfer_lines;
 DROP TABLE public.stock_branch_transfers;
-DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1796224204676;
+DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1796228250806;
 COMMIT;

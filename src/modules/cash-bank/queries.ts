@@ -104,10 +104,17 @@ export async function listExpenses(ctx: TenantContext): Promise<ExpenseRow[]> {
   const rows = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx.execute<{ id: string; number: string; date: string; paid_to: string | null; from_name: string; total: string; withheld: string; paid: string; status: "posted" | "cancelled" }>(sql`
       select e.id, e.number, e.expense_date::text as date, coalesce(s.name, e.payee) as paid_to, a.name as from_name, e.total::text, e.withheld::text, e.paid::text, e.status
-      from public.expenses e
+      from (
+        -- The newest 200 first, and only then their accounts and suppliers: read through the
+        -- policies the other way round, every expense was set beside every account (the speed
+        -- check). The join to accounts leaves none out: an expense's account is a foreign key, and
+        -- whoever sees expenses sees every account.
+        select x.* from public.expenses x
+        where x.tenant_id = ${ctx.tenantId}
+        order by x.expense_date desc, x.number desc limit 200) e
       join public.accounts a on a.tenant_id = e.tenant_id and a.id = e.account_id
       left join public.suppliers s on s.tenant_id = e.tenant_id and s.id = e.supplier_id
-      where e.tenant_id = ${ctx.tenantId} order by e.expense_date desc, e.number desc limit 200`),
+      order by e.expense_date desc, e.number desc`),
   );
   return rows.map((r) => ({ id: r.id, number: r.number, date: r.date, paidTo: r.paid_to, from: r.from_name, total: exact(r.total), withheld: exact(r.withheld), paid: exact(r.paid), status: r.status }));
 }

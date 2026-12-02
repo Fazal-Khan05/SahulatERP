@@ -76,14 +76,22 @@ export async function listDailyExpenses(ctx: TenantContext, from: string, to: st
       select e.id, e.number, e.expense_date::text as date, e.status, w.name as what_for, n.lines, l.description,
         coalesce(s.name, e.payee) as paid_to, a.name as from_name, e.total::text, e.withheld::text,
         (select count(*)::int from public.expense_receipts r where r.tenant_id = e.tenant_id and r.expense_id = e.id) as receipts
-      from public.expenses e
+      from (
+        -- The newest first, up to the limit, and only then their accounts, lines and suppliers:
+        -- read through the policies the other way round, every expense of the range was set
+        -- beside every account (the speed check). The same expenses are kept as the joins keep:
+        -- those with a first line (accounts are foreign keys, and whoever sees expenses sees
+        -- every account).
+        select x.* from public.expenses x
+        where x.tenant_id = ${ctx.tenantId} and x.expense_date between ${from}::date and ${to}::date
+          and exists (select 1 from public.expense_lines l where l.tenant_id = x.tenant_id and l.expense_id = x.id and l.line_no = 1)
+        order by x.expense_date desc, x.number desc limit ${MAX_DAILY_ROWS + 1}) e
       join public.accounts a on a.tenant_id = e.tenant_id and a.id = e.account_id
       join public.expense_lines l on l.tenant_id = e.tenant_id and l.expense_id = e.id and l.line_no = 1
       join public.accounts w on w.tenant_id = l.tenant_id and w.id = l.account_id
       cross join lateral (select count(*)::int as lines from public.expense_lines x where x.tenant_id = e.tenant_id and x.expense_id = e.id) n
       left join public.suppliers s on s.tenant_id = e.tenant_id and s.id = e.supplier_id
-      where e.tenant_id = ${ctx.tenantId} and e.expense_date between ${from}::date and ${to}::date
-      order by e.expense_date desc, e.number desc limit ${MAX_DAILY_ROWS + 1}`),
+      order by e.expense_date desc, e.number desc`),
   );
   const more = rows.length > MAX_DAILY_ROWS;
   let shown = rows.slice(0, MAX_DAILY_ROWS);

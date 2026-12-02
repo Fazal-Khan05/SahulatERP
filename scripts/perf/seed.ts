@@ -204,8 +204,9 @@ export async function seedPerf(log: (line: string) => void = say): Promise<strin
     }
 
     const setUp = random(50);
-    const ITEMS = 300;
-    const CUSTOMERS = 500;
+    // A few thousand of each since the speed check (docs/later/speed-check.md); Step 50 had 300 and 500.
+    const ITEMS = Number(process.env.PERF_ITEMS ?? 2000);
+    const CUSTOMERS = Number(process.env.PERF_CUSTOMERS ?? 3000);
     const SUPPLIERS = 40;
     const none = async (table: "items" | "stock_moves" | "customers" | "suppliers") => (await sql`select 1 from ${sql(`public.${table}`)} where tenant_id = ${tenantId} limit 1`).length === 0;
     // Each part is made once, so a run that stopped half-way through the set-up goes on from there.

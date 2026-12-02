@@ -16,6 +16,7 @@ import { getCustomerRecovery } from "@/modules/recovery/queries";
 import { OVERDUE_BANDS, daysBetween } from "@/modules/recovery/rules";
 import { can } from "@/modules/tenant/rules";
 import { addFollowUpAction, addPromiseAction } from "../../_parts/actions";
+import { CustomerMoneyLinks } from "../../_parts/money-back";
 import { PromisePill, Refused, Sections, recoveryRefusal } from "../../_parts/parts";
 
 export const metadata: Metadata = { title: "Customer recovery" };
@@ -82,9 +83,12 @@ async function CustomerRecovery({ params }: { params: Promise<{ id: string }> })
               </table>
             </div>
           )}
-          <Link href={`/recovery/statements?customer=${page.id}`} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-4" })}>
-            Statement
-          </Link>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href={`/recovery/statements?customer=${page.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Statement
+            </Link>
+            <CustomerMoneyLinks session={session} customerId={page.id} />
+          </div>
         </Card>
 
         <Card title="Promises to pay">

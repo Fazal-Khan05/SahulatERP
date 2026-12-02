@@ -310,8 +310,9 @@ are the owner's unless another sign-in is named.
 - **A receipt kept with an expense, and Settings, Files.** A file is stored by the person
   signed in, so the seed cannot keep one. Add one live: *Daily expenses*, any expense, *Add a
   receipt*; it then shows there and under *Settings*, *Files*.
-- **A transfer from Karachi to Lahore.** A transfer stays inside one branch for now, so the
-  demo's transfer is from the Karachi warehouse to the Karachi shop counter.
+- **A transfer from Karachi to Lahore.** Built since the demo was seeded (batch E): *Stock*,
+  *Transfers*, *Send to another branch*, then Lahore's warehouse receives it. The seed's own
+  transfer is still from the Karachi warehouse to the Karachi shop counter.
 - **Money given back to a customer or a supplier, and a debt written off.** Not built.
 - **A broken promise to pay.** A promise is always made for today or later. Anarkali Auto
   Store's, for 3 December 2026, shows as broken by itself after that day if nothing arrives.

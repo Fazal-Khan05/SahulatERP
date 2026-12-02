@@ -50,6 +50,8 @@ export function accountLineRefusal(controlType: string | null): string | null {
     case "supplier_advances":
     case "cheques_in_hand":
       return "is kept by its own records and cannot be opened here yet.";
+    case "branch_transfers":
+      return "holds only stock sent between branches and not yet received, and only those transfers post to it.";
     case "opening_equity":
       return "is the balancing account: it takes whatever the other lines differ by, by itself.";
     default:

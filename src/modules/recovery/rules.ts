@@ -162,7 +162,16 @@ const SOURCE_WORDS: Record<string, string> = {
   advance_application: "Advance set against invoices",
   opening_balance: "Opening balance",
   manual_journal: "Journal entry",
+  customer_refund: "Money paid back",
+  bad_debt: "Written off as bad debt",
 };
+
+/** What a reversal was, from the number it carries: a refund cancelled ("CR-… cancelled") or a write-off undone ("BD-… undone"). */
+function reversalWords(line: StatementLine): string {
+  if (line.number?.startsWith("CR-")) return "Refund cancelled";
+  if (line.number?.startsWith("BD-")) return "Write-off undone";
+  return line.debit.gt(0) ? "Receipt taken back" : "Entry reversed";
+}
 
 /** A line of the customer's receivables account, as app.customer_statement gives it. */
 export type StatementLine = { date: string; writtenAt: Date; sourceType: string; number: string | null; debit: Decimal; credit: Decimal };
@@ -181,7 +190,7 @@ export function buildStatement(opening: { debit: Decimal; credit: Decimal }, lin
   const rows = sorted.map((line) => {
     balance = balance.plus(line.debit).minus(line.credit);
     // A cheque that bounces before it clears, or a receipt cancelled, is taken back by reversing the receipt's entry.
-    const what = line.sourceType === "reversal" ? (line.debit.gt(0) ? "Receipt taken back" : "Entry reversed") : (SOURCE_WORDS[line.sourceType] ?? "Entry");
+    const what = line.sourceType === "reversal" ? reversalWords(line) : (SOURCE_WORDS[line.sourceType] ?? "Entry");
     return { date: line.date, what, number: line.number, debit: line.debit, credit: line.credit, balance };
   });
   return { opening: start, rows, closing: balance, debits: sum(rows.map((row) => row.debit)), credits: sum(rows.map((row) => row.credit)) };

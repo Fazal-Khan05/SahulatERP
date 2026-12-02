@@ -32,6 +32,7 @@ import { MODULE_INFO, can, type MemberRole, type ModuleState } from "@/modules/t
 import Decimal from "decimal.js";
 import { archivePartyAction, importPartiesAction, savePartyAction } from "./actions";
 import { ImportForm } from "./import-form";
+import { CustomerMoneyLinks } from "../recovery/_parts/money-back";
 
 // The screens for customers and for suppliers are the same screens; `kind` says which.
 
@@ -354,6 +355,7 @@ export async function PartyDetailScreen({ kind, params }: { kind: PartyKind; par
             <ActionForm action={archivePartyAction.bind(null, kind, found.id, !archived)} submitLabel={archived ? `Restore ${one}` : `Archive ${one}`} compact />
           </Card>
         ) : null}
+        {kind === "customer" ? <CustomerMoneyLinks session={session} customerId={found.id} /> : null}
       </div>
     </>
   );

@@ -216,6 +216,9 @@ function creditNoteRefusal(error: unknown, date: string): UserError | null {
   if (code === "SE114") return new UserError("More is being returned than is left of what the invoice billed. Open the credit note again and check the quantities.");
   if (code === "SE115") return new UserError("Another credit note for this invoice was posted after this one was saved. Check it and save it again.");
   if (code === "SE118") return new UserError("That is more than is left of this credit. Reload the page and check the amounts.");
+  // Batch D: part of the credit was paid back to the customer.
+  if (code === "SE152") return new UserError("Part of this credit has been paid back to the customer, so less is left to set against invoices.");
+  if (code === "SE159") return new UserError("The invoice was written off as a bad debt. Undo the write-off (Collections, Bad debts) before taking goods back on it.");
   if (code === "SE121") return new UserError("The books have no record of these goods leaving stock on this invoice, so they cannot be taken back here.");
   if (code === "42501") return new UserError("Your role cannot do that.");
   if (code === "SE050" || code === "SE052" || code === "SE056" || code === "SE112" || code === "SE117" || code === "SE120" || code === "SE074") {

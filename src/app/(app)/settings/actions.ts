@@ -11,7 +11,7 @@ import { FILE_MAX_BYTES } from "@/modules/files/rules";
 import { openFiscalYear, setPeriodLocked } from "@/modules/numbering/commands";
 import { addTaxCategory, setTaxRate, setWithholdingRate } from "@/modules/tax/commands";
 import { createWarehouse } from "@/modules/warehouses/commands";
-import { createBranch, inviteMember, setModuleEnabled, updateBranding } from "@/modules/tenant/commands";
+import { changeMember, createBranch, inviteMember, setMemberActive, setModuleEnabled, updateBranding } from "@/modules/tenant/commands";
 import { LOGO_MAX_BYTES } from "@/modules/tenant/rules";
 
 // The company always comes from the verified session, never from the form.
@@ -46,6 +46,34 @@ export async function inviteMemberAction(_: FormState, formData: FormData): Prom
   }
   refresh();
   return { ok: true, message: "Invitation recorded. It is sent the next time invitations are sent out." };
+}
+
+/** Saves a member's new role and branches. The member comes bound to the action, never from the form. */
+export async function changeMemberAction(userId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireTenant();
+  try {
+    await changeMember(session, {
+      userId,
+      role: formData.get("role"),
+      branchIds: formData.get("scope") === "all" ? null : formData.getAll("branchIds"),
+    });
+  } catch (error) {
+    return refusal("change member", error);
+  }
+  refresh();
+  return { message: "Saved. It applies from the member's next click." };
+}
+
+/** Deactivates a member (`active` false) or lets them back in. */
+export async function setMemberActiveAction(userId: string, active: boolean): Promise<FormState> {
+  const session = await requireTenant();
+  try {
+    await setMemberActive(session, userId, active);
+  } catch (error) {
+    return refusal(active ? "reactivate member" : "deactivate member", error);
+  }
+  refresh();
+  return {};
 }
 
 export async function updateBrandingAction(_: FormState, formData: FormData): Promise<FormState> {

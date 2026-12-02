@@ -21,6 +21,7 @@ import {
   startCount,
   submitCount,
 } from "@/modules/inventory/commands";
+import { receiveBranchTransfer, sendBranchTransfer } from "@/modules/branch-transfers/commands";
 import { MAX_OPENING_ROWS, type AdjustmentKind, type OpeningProblem } from "@/modules/inventory/rules";
 
 // The company always comes from the verified session, never from the form. Ids arrive bound to
@@ -232,6 +233,41 @@ export async function postCountAction(id: string, loadedAt: string, countedFirst
     // The sheet on screen may be out of date: what moved is shown again from the database.
     refresh();
     return refused;
+  }
+  refresh();
+  return {};
+}
+
+// ── transfers between branches ──────────────────────────────────────────────────────────────────
+
+/** Sends goods to another branch, whole, at once: there is no draft. */
+export async function sendBranchTransferAction(_: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireTenant();
+  const codes = column(formData, "itemCode");
+  const quantities = column(formData, "quantity");
+  let sent: { id: string };
+  try {
+    sent = await sendBranchTransfer(session, {
+      key: formData.get("key"),
+      date: formData.get("date"),
+      fromWarehouseId: formData.get("fromWarehouseId"),
+      toWarehouseId: formData.get("toWarehouseId"),
+      note: formData.get("note"),
+      lines: codes.map((itemCode, index) => ({ itemCode, quantity: quantities[index] })),
+    });
+  } catch (error) {
+    return refusal("send stock to another branch", error);
+  }
+  return { location: `/stock/transfers/branches/${sent.id}` };
+}
+
+/** Receives a transfer on its way to one of the member's branches. */
+export async function receiveBranchTransferAction(id: string, _: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireTenant();
+  try {
+    await receiveBranchTransfer(session, id, formData.get("date"));
+  } catch (error) {
+    return refusal("receive stock from another branch", error);
   }
   refresh();
   return {};

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
-import { Card, Empty, PageHead } from "@/components/page-parts";
+import { PILL, Card, Empty, PageHead } from "@/components/page-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireTenant } from "@/lib/auth/session";
@@ -47,9 +47,9 @@ const kindOf = (session: Session, value: string | string[] | undefined): SalesKi
 const entryKindOf = (value: string | string[] | undefined): EntryKind => (isEntryKind(value) ? value : "order");
 
 function StatusPill({ kind, status, testId }: { kind: SalesKind; status: SalesStatus; testId?: string }) {
-  const tone = status === "submitted" ? "bg-accent text-accent-foreground" : status === "on_hold" ? "bg-amber-100 text-amber-900" : "bg-muted text-muted-foreground";
+  const tone = status === "submitted" ? PILL.good : status === "on_hold" ? PILL.warn : status === "cancelled" ? PILL.bad : PILL.quiet;
   return (
-    <span data-testid={testId} className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${tone}`}>
+    <span data-testid={testId} className={`rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${tone}`}>
       {statusLabel(kind, status)}
     </span>
   );

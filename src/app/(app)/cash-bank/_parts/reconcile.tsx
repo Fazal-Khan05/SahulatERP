@@ -301,7 +301,7 @@ export async function ReconcileScreen({
               </div>
               <button
                 type="submit"
-                className="h-8 rounded-lg border px-3 text-sm"
+                className="h-10 rounded-xl border border-input bg-card px-3.5 text-sm font-semibold transition-colors hover:bg-accent/60 hover:text-ink"
               >
                 Show
               </button>

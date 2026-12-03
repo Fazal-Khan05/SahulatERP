@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Enter your code — SahulatERP" };
 export default function TwoStepPage({ searchParams }: PageProps<"/two-step">) {
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-xl font-medium">Enter your code</h1>
+      <h1 className="font-heading text-[26px] leading-tight font-extrabold tracking-[-0.02em]">Enter your code</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <GiveCode searchParams={searchParams} />
       </Suspense>

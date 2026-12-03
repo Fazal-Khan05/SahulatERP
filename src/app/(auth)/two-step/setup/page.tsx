@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Two-step sign-in — SahulatERP" };
 export default function TwoStepSetupPage() {
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-xl font-medium">Two-step sign-in</h1>
+      <h1 className="font-heading text-[26px] leading-tight font-extrabold tracking-[-0.02em]">Two-step sign-in</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Setup />
       </Suspense>

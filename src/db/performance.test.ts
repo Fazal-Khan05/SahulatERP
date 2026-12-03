@@ -1,9 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import Decimal from "decimal.js";
+import { sql, type SQL } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeDb, withTenant } from "@/db";
+import { closeDb, withTenant, type Tx } from "@/db";
 import { postCreditNote, saveCreditNoteDraft, startCreditNote } from "@/modules/credit-notes/commands";
+import { recordExpense } from "@/modules/cash-bank/commands";
+import { listExpenses } from "@/modules/cash-bank/queries";
 import { setBaseCurrency } from "@/modules/currencies/commands";
+import { recordDailyExpense } from "@/modules/daily-expenses/commands";
+import { getDailyChoices, listDailyExpenses } from "@/modules/daily-expenses/queries";
 import { postAdjustment, saveAdjustmentDraft } from "@/modules/inventory/commands";
 import { addUnit, createItem } from "@/modules/items/commands";
 import { seedAccounts } from "@/modules/ledger/commands";
@@ -16,9 +21,11 @@ import { listCustomerAgeing } from "@/modules/recovery/queries";
 import { getTrialBalance } from "@/modules/reports/queries";
 import { postDelivery, postInvoice, saveDeliveryDraft, saveInvoiceDraft, saveSalesDraft, startDelivery, startInvoice, submitSalesDocument } from "@/modules/sales/commands";
 import { getCustomerCredit, getSalesDocument, listOrdersToDeliver } from "@/modules/sales/queries";
+import { getSalesReport } from "@/modules/sales-reports/queries";
+import { monthLabel, SALES_REPORTS, salesBreakdownTable, salesRegisterTable, type RegisterRow, type SalesFilter, type SalesGroup, type SalesReportKey, type SalesRow } from "@/modules/sales-reports/rules";
 import { getStockReport } from "@/modules/stock-reports/queries";
 import { postBill, saveBillDraft } from "@/modules/supplier-bills/commands";
-import type { TenantContext } from "@/modules/tenant/rules";
+import { can, type TenantContext } from "@/modules/tenant/rules";
 import { adminSql, deleteTenants, hasAdminDb, type AdminSql } from "../../tests/support/admin-db";
 
 // Step 50, the performance pass, changed how seven questions are asked of the database, never
@@ -436,4 +443,248 @@ describe.skipIf(!hasDb)("the performance pass answers as before", { timeout: 600
     const before = async (who: TenantContext) => (await read(who, openQuantitiesBefore(tenantA, null))).find((row) => row.item_id === brake.id)?.open;
     expect([await before(as.owner), await before(as.salesperson)]).toEqual(["2.0000", "7.0000"]);
   });
+  // ── The speed check (docs/later/speed-check.md) ─────────────────────────────────────────────
+  it("the sales analysis: every report, for every member who reads it, whole and by branch, as before", async () => {
+    // A line two salespeople share, and a credit note on it, so that the shares are read both ways.
+    const { id } = await saveSalesDraft(as.salesperson, null, {
+      kind: "order", date: "2026-11-10", customerId: khan, warehouseId: mainStore,
+      lines: [{ itemId: helmet, quantity: "5", unitId: "", unitPrice: "", discountPercent: "", description: "" }, { itemId: glove, quantity: "3", unitId: "", unitPrice: "", discountPercent: "", description: "" }],
+      shares: [{ userId: userIds.salesperson, percent: "60" }, { userId: secondSeller, percent: "40" }],
+    });
+    await submitSalesDocument(as.salesperson, id);
+    const shared = await bill(id, "2026-11-10");
+    const billed = (await getSalesDocument(as.owner, shared))!;
+    const { id: back } = await startCreditNote(as.owner, shared);
+    await saveCreditNoteDraft(as.owner, back, { date: "2026-11-11", notes: "Two came back.", reference: "", lines: [{ sourceLineId: billed.lines[0].id, quantity: "2", damaged: "1" }] });
+    await postCreditNote(as.owner, back);
+    const [{ n }] = await admin<{ n: number }[]>`select count(*)::int as n from public.sales_line_salespeople where tenant_id = ${tenantA}`;
+    expect(n).toBeGreaterThan(0);
+
+    const sorted = (table: { rows: unknown[] }) => ({ ...table, rows: table.rows.map((row) => JSON.stringify(row)).sort() });
+    const before = (who: TenantContext, report: SalesReportKey, filter: SalesFilter) =>
+      withTenant(who.userId, who.tenantId, async (tx) => {
+        const group = SALES_REPORTS[report].group;
+        const books = await salesBooksBefore(tx, who.tenantId, filter, can(who.role, "report.read"));
+        if (group === null) return salesRegisterTable(await salesRegisterBefore(tx, who.tenantId, filter), books, filter);
+        return salesBreakdownTable(report as Exclude<SalesReportKey, "sales-register">, await salesGroupedBefore(tx, who.tenantId, filter, group, can(who.role, "stock.cost.read")), books, filter);
+      });
+    let compared = 0;
+    for (const who of [as.owner, as.accountant, as.auditor, as.sales_manager, north]) {
+      for (const branchId of [null, mainBranch, northBranch]) {
+        for (const report of Object.keys(SALES_REPORTS) as SalesReportKey[]) {
+          const filter = { from: "2026-11-01", to: TO, branchId };
+          const after = await getSalesReport(who, report, filter);
+          expect(sorted(after), `${who.role} ${who.branchIds ? "(North)" : ""} ${report} ${branchId ?? "all"}`).toEqual(sorted(await before(who, report, filter)));
+          compared += after.rows.length;
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(100);
+    // Only those who read the sales analysis are answered by the database, and another company sees none of it.
+    for (const who of [as.salesperson, as.warehouse_manager, as.recovery_officer]) {
+      expect(await refusal(() => read(who, sql`select * from app.sales_analysis('2026-11-01', ${TO}, null, 'customer')`))).toBe("not allowed to see the sales analysis");
+    }
+    expect(await read(other, sql`select * from app.sales_analysis('2026-11-01', ${TO}, null, 'item')`)).toEqual([]);
+    expect(await refusal(() => read(as.owner, sql`select * from app.sales_analysis('2026-11-01', ${TO}, null, 'city')`))).toBe("the sales analysis is by customer, item, month or salesperson");
+    // The cost is given only to those who may see what stock cost.
+    const costs = async (who: TenantContext) => (await read(who, sql`select count(cost)::int as n from app.sales_analysis('2026-11-01', ${TO}, null, 'item')`))[0].n;
+    expect(await costs(as.owner)).toBeGreaterThan(0);
+    expect(await costs(as.sales_manager)).toBe(0);
+  });
+  it("the expenses and the daily expenses lists: the same expenses, newest first, for every member who reads them", async () => {
+    const [{ id: cash }] = await admin<{ id: string }[]>`select id from public.accounts where tenant_id = ${tenantA} and code = '1111'`;
+    const spent = (await getDailyChoices(as.owner)).expenseAccounts.slice(0, 2);
+    await recordDailyExpense(as.owner, { date: "2026-11-03", whatForId: spent[0].id, amount: "450", paidFromId: cash, branchId: mainBranch });
+    await recordDailyExpense(as.owner, { date: "2026-11-04", whatForId: spent[1].id, amount: "900", paidFromId: cash, branchId: northBranch, paidTo: "Rickshaw" });
+    await recordExpense(as.owner, { date: "2026-11-04", accountId: cash, payee: "Courier", branchId: northBranch, lines: [{ accountId: spent[0].id, description: "Parcels", amount: "300" }, { accountId: spent[1].id, description: "Tape", amount: "120" }] });
+    await recordExpense(as.owner, { date: "2026-11-05", accountId: cash, payee: "Tea stall", lines: [{ accountId: spent[1].id, description: "Tea", amount: "200" }] });
+    const plain = (rows: object[]) => JSON.parse(JSON.stringify(rows));
+    for (const who of [as.owner, as.accountant, as.auditor, north]) {
+      const expenses = await listExpenses(who);
+      const old = await read(who, expensesBefore(tenantA));
+      expect(plain(expenses.map((r) => [r.id, r.number, r.date, r.paidTo, r.from, r.total.toFixed(4), r.withheld.toFixed(4), r.paid.toFixed(4), r.status]))).toEqual(old.map((r) => [r.id, r.number, r.date, r.paid_to, r.from_name, d(r.total as string).toFixed(4), d(r.withheld as string).toFixed(4), d(r.paid as string).toFixed(4), r.status]));
+      expect(expenses.length).toBe(who === north ? 2 : 4);
+      const daily = await listDailyExpenses(who, "2026-11-01", TO);
+      const oldDaily = await read(who, dailyExpensesBefore(tenantA, "2026-11-01", TO));
+      expect(plain(daily.rows.map((r) => [r.id, r.number, r.date, r.status, r.whatFor, r.moreLines + 1, r.description, r.paidTo, r.from, r.total.toFixed(4), r.withheld.toFixed(4), r.receipts]))).toEqual(
+        oldDaily.map((r) => [r.id, r.number, r.date, r.status, r.what_for, r.lines, r.description, r.paid_to, r.from_name, d(r.total as string).toFixed(4), d(r.withheld as string).toFixed(4), r.receipts]),
+      );
+      expect(daily.rows.length).toBeGreaterThan(0);
+    }
+  });
 });
+
+// ── The sales analysis as it was asked before the speed check (src/modules/sales-reports/queries.ts) ──
+
+const d = (value: string | null | undefined) => new Decimal(value ?? "0");
+
+/** Every line of a posted invoice or credit note of the period, signed: a credit note takes back. */
+function salesLinesBefore(tenantId: string, filter: SalesFilter): SQL {
+  return sql`
+    lines as (
+      select s.id as doc_id, s.kind, s.document_date, s.customer_id, s.salesperson_id as doc_person, l.id as line_id, l.source_line_id, l.item_id,
+             case when s.kind = 'credit_note' then -1 else 1 end as sign,
+             (case when s.kind = 'credit_note' then -1 else 1 end) * l.base_quantity as quantity,
+             (case when s.kind = 'credit_note' then -1 else 1 end) * l.value * s.exchange_rate as amount
+      from public.sales_documents s
+      join public.sales_lines l on l.tenant_id = s.tenant_id and l.document_id = s.id
+      where s.tenant_id = ${tenantId} and s.kind in ('invoice', 'credit_note') and s.status = 'submitted'
+        and s.document_date between ${filter.from}::date and ${filter.to}::date
+        and (${filter.branchId}::uuid is null or s.branch_id = ${filter.branchId}::uuid)
+    )`;
+}
+
+/**
+ * What each line's goods cost, signed like the line: what an invoice's goods left stock at (its
+ * own, or its delivery note's), less what a credit note's goods that came back onto the shelf
+ * cost; goods written off as damaged stay a cost. The same reading as Item profit.
+ */
+function salesCostsBefore(tenantId: string): SQL {
+  return sql`
+    left_at as (
+      select m.source_type, m.source_line_id, -sum(m.value) as cost
+      from public.stock_moves m
+      where m.tenant_id = ${tenantId} and m.source_type in ('sales_invoice', 'delivery_note') and m.source_line_id in (
+        select x.line_id from lines x where x.kind = 'invoice' union select x.source_line_id from lines x where x.kind = 'invoice' and x.source_line_id is not null)
+      group by m.source_type, m.source_line_id
+    ),
+    costs as (
+      select x.line_id, case when x.kind = 'invoice' then coalesce(own.cost, 0) + coalesce(noted.cost, 0) else -coalesce(cc.cost - cc.written_off, 0) end as cost
+      from lines x
+      left join left_at own on x.kind = 'invoice' and own.source_type = 'sales_invoice' and own.source_line_id = x.line_id
+      left join left_at noted on x.kind = 'invoice' and noted.source_type = 'delivery_note' and noted.source_line_id = x.source_line_id
+      left join public.credit_note_line_costs cc on x.kind = 'credit_note' and cc.tenant_id = ${tenantId} and cc.line_id = x.line_id
+    )`;
+}
+
+type GroupedBefore = { label: string; detail: string | null; unit: string | null; quantity: string | null; amount: string; cost: string | null };
+
+/** The sales of the period added up by customer, item, salesperson, city or month. */
+async function salesGroupedBefore(tx: Tx, tenantId: string, filter: SalesFilter, group: SalesGroup, withCost: boolean): Promise<SalesRow[]> {
+  const costs = withCost ? sql`, ${salesCostsBefore(tenantId)}` : sql``;
+  const cost = (share: SQL) => (withCost ? sql`round(sum(c.cost * ${share}), 4)::text` : sql`null::text`);
+  const costJoin = withCost ? sql`left join costs c on c.line_id = x.line_id` : sql``;
+  let rows: GroupedBefore[];
+  switch (group) {
+    case "customer":
+      rows = [...(await tx.execute<GroupedBefore>(sql`
+        with ${salesLinesBefore(tenantId, filter)}${costs}
+        select max(cu.name) || coalesce(' (' || max(cu.code) || ')', '') as label, null::text as detail, null::text as unit, null::text as quantity, round(sum(x.amount), 4)::text as amount, ${cost(sql`1`)} as cost
+        from lines x ${costJoin}
+        join public.customers cu on cu.tenant_id = ${tenantId} and cu.id = x.customer_id
+        group by x.customer_id`))];
+      break;
+    case "item":
+      rows = [...(await tx.execute<GroupedBefore>(sql`
+        with ${salesLinesBefore(tenantId, filter)}${costs}
+        select max(i.code) as label, max(i.name) as detail, max(u.code) as unit, sum(x.quantity)::text as quantity, round(sum(x.amount), 4)::text as amount, ${cost(sql`1`)} as cost
+        from lines x ${costJoin}
+        join public.items i on i.tenant_id = ${tenantId} and i.id = x.item_id
+        join public.units u on u.tenant_id = i.tenant_id and u.id = i.base_unit_id
+        group by x.item_id`))];
+      break;
+    case "city":
+      rows = [...(await tx.execute<GroupedBefore>(sql`
+        with ${salesLinesBefore(tenantId, filter)}${costs}
+        select coalesce(city.city, 'No city recorded') as label, null::text as detail, null::text as unit, null::text as quantity, round(sum(x.amount), 4)::text as amount, ${cost(sql`1`)} as cost
+        from lines x ${costJoin}
+        left join lateral (
+          select nullif(btrim(a.city), '') as city from public.party_addresses a
+          where a.tenant_id = ${tenantId} and a.customer_id = x.customer_id order by a.is_primary desc, a.created_at limit 1) city on true
+        group by coalesce(city.city, 'No city recorded')`))];
+      break;
+    case "month":
+      rows = [...(await tx.execute<GroupedBefore>(sql`
+        with ${salesLinesBefore(tenantId, filter)}${costs}
+        select to_char(x.document_date, 'YYYY-MM') as label, null::text as detail, null::text as unit, null::text as quantity, round(sum(x.amount), 4)::text as amount, ${cost(sql`1`)} as cost
+        from lines x ${costJoin}
+        group by to_char(x.document_date, 'YYYY-MM')`))].map((row) => ({ ...row, label: monthLabel(row.label) }));
+      break;
+    case "salesperson":
+      // Each line's shares: its own, or its invoice line's for a credit note, or the document's one salesperson in full.
+      rows = [...(await tx.execute<GroupedBefore>(sql`
+        with ${salesLinesBefore(tenantId, filter)}${costs},
+        shares as (
+          select x.line_id, p.user_id, p.share
+          from lines x
+          cross join lateral (
+            select s.user_id, s.share_percent / 100 as share from public.sales_line_salespeople s where s.tenant_id = ${tenantId} and s.line_id = x.line_id
+            union all
+            select s.user_id, s.share_percent / 100 from public.sales_line_salespeople s
+            where s.tenant_id = ${tenantId} and s.line_id = x.source_line_id
+              and not exists (select 1 from public.sales_line_salespeople o where o.tenant_id = ${tenantId} and o.line_id = x.line_id)
+            union all
+            select x.doc_person, 1::numeric
+            where not exists (select 1 from public.sales_line_salespeople o where o.tenant_id = ${tenantId} and o.line_id in (x.line_id, x.source_line_id))
+          ) p
+        )
+        select coalesce(max(sp.email), case when h.user_id is null then 'No salesperson' else 'A member who has left' end) as label,
+               null::text as detail, null::text as unit, null::text as quantity,
+               round(sum(x.amount * h.share), 4)::text as amount, ${cost(sql`h.share`)} as cost
+        from lines x
+        join shares h on h.line_id = x.line_id ${costJoin}
+        left join app.sales_people() sp on sp.user_id = h.user_id
+        group by h.user_id`))];
+      break;
+  }
+  return rows.map((row) => ({ label: row.label, detail: row.detail, quantity: row.quantity === null ? null : d(row.quantity), unit: row.unit, amount: d(row.amount), cost: row.cost === null ? null : d(row.cost) }));
+}
+
+/** The Sales account in the books for the period (credits less debits), for the branch; null for a reader who cannot read the books. */
+async function salesBooksBefore(tx: Tx, tenantId: string, filter: SalesFilter, canReadBooks: boolean): Promise<Decimal | null> {
+  if (!canReadBooks) return null;
+  const [row] = await tx.execute<{ net: string }>(sql`
+    select coalesce(sum(jl.credit - jl.debit), 0)::text as net
+    from public.journal_lines jl
+    join public.journals j on j.tenant_id = jl.tenant_id and j.id = jl.journal_id
+    join public.accounts a on a.tenant_id = jl.tenant_id and a.id = jl.account_id
+    where jl.tenant_id = ${tenantId} and a.is_control and a.control_type = 'sales'
+      and j.journal_date between ${filter.from}::date and ${filter.to}::date
+      and (${filter.branchId}::uuid is null or j.branch_id = ${filter.branchId}::uuid)`);
+  return d(row?.net);
+}
+
+async function salesRegisterBefore(tx: Tx, tenantId: string, filter: SalesFilter): Promise<RegisterRow[]> {
+  const rows = await tx.execute<{ document_date: string; kind: "invoice" | "credit_note"; number: string; customer: string; salesperson: string; amount: string; tax: string; total: string }>(sql`
+    select s.document_date::text, s.kind, s.number, s.buyer_name as customer,
+      coalesce((
+        select string_agg(distinct sp.email, ', ' order by sp.email)
+        from (
+          select o.user_id from public.sales_line_salespeople o where o.tenant_id = s.tenant_id and o.document_id = s.id
+          union select s.salesperson_id where s.salesperson_id is not null
+          union select src.user_id from public.sales_line_salespeople src
+                where s.kind = 'credit_note' and src.tenant_id = s.tenant_id and src.document_id = s.source_document_id
+        ) w
+        join app.sales_people() sp on sp.user_id = w.user_id), '') as salesperson,
+      ((case when s.kind = 'credit_note' then -1 else 1 end) * s.value_total * s.exchange_rate)::text as amount,
+      ((case when s.kind = 'credit_note' then -1 else 1 end) * (s.total - s.value_total) * s.exchange_rate)::text as tax,
+      ((case when s.kind = 'credit_note' then -1 else 1 end) * s.total * s.exchange_rate)::text as total
+    from public.sales_documents s
+    where s.tenant_id = ${tenantId} and s.kind in ('invoice', 'credit_note') and s.status = 'submitted'
+      and s.document_date between ${filter.from}::date and ${filter.to}::date
+      and (${filter.branchId}::uuid is null or s.branch_id = ${filter.branchId}::uuid)
+    order by s.document_date, s.number`);
+  return rows.map((row) => ({ date: row.document_date, kind: row.kind, number: row.number, customer: row.customer, salesperson: row.salesperson, amount: d(row.amount), tax: d(row.tax), total: d(row.total) }));
+}
+
+// ── The expenses lists as they were asked before the speed check ────────────────────────────────
+
+const expensesBefore = (tenantId: string) => sql`
+  select e.id, e.number, e.expense_date::text as date, coalesce(s.name, e.payee) as paid_to, a.name as from_name, e.total::text, e.withheld::text, e.paid::text, e.status
+  from public.expenses e
+  join public.accounts a on a.tenant_id = e.tenant_id and a.id = e.account_id
+  left join public.suppliers s on s.tenant_id = e.tenant_id and s.id = e.supplier_id
+  where e.tenant_id = ${tenantId} order by e.expense_date desc, e.number desc limit 200`;
+
+const dailyExpensesBefore = (tenantId: string, from: string, to: string) => sql`
+  select e.id, e.number, e.expense_date::text as date, e.status, w.name as what_for, n.lines, l.description,
+    coalesce(s.name, e.payee) as paid_to, a.name as from_name, e.total::text, e.withheld::text,
+    (select count(*)::int from public.expense_receipts r where r.tenant_id = e.tenant_id and r.expense_id = e.id) as receipts
+  from public.expenses e
+  join public.accounts a on a.tenant_id = e.tenant_id and a.id = e.account_id
+  join public.expense_lines l on l.tenant_id = e.tenant_id and l.expense_id = e.id and l.line_no = 1
+  join public.accounts w on w.tenant_id = l.tenant_id and w.id = l.account_id
+  cross join lateral (select count(*)::int as lines from public.expense_lines x where x.tenant_id = e.tenant_id and x.expense_id = e.id) n
+  left join public.suppliers s on s.tenant_id = e.tenant_id and s.id = e.supplier_id
+  where e.tenant_id = ${tenantId} and e.expense_date between ${from}::date and ${to}::date
+  order by e.expense_date desc, e.number desc limit 501`;

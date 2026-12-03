@@ -9,7 +9,7 @@ type Props = React.ComponentProps<typeof Input> & { label: string; name: string;
  */
 export function Field({ label, name, hint, id = name, ...input }: Props) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} name={name} {...input} />
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}

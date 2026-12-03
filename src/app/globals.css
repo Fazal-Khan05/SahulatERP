@@ -8,9 +8,12 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
+  --color-brand-from: var(--brand-from);
+  --color-brand-to: var(--brand-to);
+  --color-ink: var(--ink);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,40 +52,46 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+
 :root {
-  /* The palette of the Step 1 mock-ups (docs/mockups/mockups.css): warm paper, white cards, one green. */
-  --background: #f3f1ea;
-  --foreground: #1b2026;
+  /* Indigo: the look the founder approved (2026-12). A gradient from indigo to purple for what
+     acts, soft indigo for what is chosen, slate for text, a pale page and white cards. */
+  --brand-from: #4f46e5;
+  --brand-to: #9333ea;
+  --ink: #4338ca;
+  --background: #f5f6fa;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #1b2026;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #1b2026;
-  --primary: #0b6652;
+  --popover-foreground: #0f172a;
+  --primary: #4f46e5;
   --primary-foreground: #ffffff;
-  --secondary: #f8f7f3;
-  --secondary-foreground: #1b2026;
-  --muted: #f8f7f3;
-  --muted-foreground: #47505a;
-  --accent: #e3f0eb;
-  --accent-foreground: #084c3d;
-  --destructive: #b42318;
-  --border: #e3e0d7;
-  --input: #cbc7ba;
-  --ring: #0b6652;
-  --chart-1: #0b6652;
-  --chart-2: #1d4d92;
-  --chart-3: #855000;
-  --chart-4: #b42318;
-  --chart-5: #47505a;
-  --radius: 0.625rem;
-  --sidebar: #f3f1ea;
-  --sidebar-foreground: #1b2026;
-  --sidebar-primary: #0b6652;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  /* Slate, a shade darker than #64748b so it keeps 4.5:1 on the page as well as on white. */
+  --muted-foreground: #5a677d;
+  --accent: #eef2ff;
+  --accent-foreground: #4338ca;
+  --destructive: #be123c;
+  --border: #eceef5;
+  --input: #d5dbe7;
+  --ring: #6366f1;
+  --chart-1: #4f46e5;
+  --chart-2: #9333ea;
+  --chart-3: #0e7490;
+  --chart-4: #be123c;
+  --chart-5: #5a677d;
+  --radius: 0.75rem;
+  --sidebar: #0b1020;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-primary: #4f46e5;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e3f0eb;
-  --sidebar-accent-foreground: #084c3d;
-  --sidebar-border: #e3e0d7;
-  --sidebar-ring: #0b6652;
+  --sidebar-accent: rgb(255 255 255 / 0.07);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: #818cf8;
 }
 
 @layer base {
@@ -100,4 +109,228 @@
   html {
     @apply font-sans;
   }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--primary);
+  }
+  ::selection {
+    background: #c7d2fe;
+    color: #1e1b4b;
+  }
+}
+
+@layer components {
+  /* A white card on the pale page. */
+  .surface {
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  }
+  /* The gradient that marks what acts: the primary button, the chosen menu entry, the logo mark. */
+  .bg-brand {
+    background-image: linear-gradient(135deg, var(--brand-from), var(--brand-to));
+  }
+  .text-brand {
+    background-image: linear-gradient(135deg, var(--brand-from), var(--brand-to));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* A light that runs across a primary button when the pointer is on it. */
+  .sheen {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    z-index: -1;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.35), transparent);
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+  .sheen:hover::after {
+    animation: sheen 700ms ease;
+  }
+  /* Cards and sections come up into place when a page opens, one shortly after another. Only the
+     start is held (backwards), so nothing is left transformed: a dropdown inside a card is never
+     trapped under the next card. */
+  .rise {
+    animation: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .rise:nth-child(2) { animation-delay: 50ms; }
+  .rise:nth-child(3) { animation-delay: 100ms; }
+  .rise:nth-child(4) { animation-delay: 150ms; }
+  .rise:nth-child(5) { animation-delay: 200ms; }
+  .rise:nth-child(n + 6) { animation-delay: 250ms; }
+  /* A card that opens something lifts a little under the pointer. */
+  .lift {
+    transition: transform 250ms ease, box-shadow 250ms ease, border-color 250ms ease;
+  }
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 40px -18px rgb(15 23 42 / 0.28);
+  }
+  /* A link in a table, such as a document's number, reads as one. */
+  .app-main table tbody a {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  /* A dot that calls for attention. */
+  .pulse-dot {
+    animation: pulse-dot 2s infinite;
+  }
+  /* The soft lights behind the top of each page. */
+  .glow {
+    animation: drift 14s ease-in-out infinite;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sheen {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(260%); }
+}
+@keyframes pulse-dot {
+  0% { box-shadow: 0 0 0 0 rgb(244 63 94 / 0.45); }
+  70% { box-shadow: 0 0 0 8px rgb(244 63 94 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(244 63 94 / 0); }
+}
+@keyframes drift {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(30px, -16px); }
+}
+
+/* ── The screens' own tables and fields, restyled in one place ───────────────────────────────
+   Every screen writes its tables and selects with the same few utility classes; these rules give
+   them the new look without touching each screen. They sit outside any layer on purpose, so they
+   win over a screen's height and padding utilities, and they stop at .app-main and .app-auth:
+   printed pages stay plain. */
+
+.app-main table thead {
+  color: var(--muted-foreground);
+}
+.app-main table thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.app-main table > thead > tr {
+  border-color: var(--border);
+}
+.app-main table :is(th, td):first-child {
+  padding-inline-start: 0.625rem;
+}
+.app-main table :is(th, td):last-child {
+  padding-inline-end: 0.625rem;
+}
+.app-main table > tbody > tr {
+  border-color: #f1f3f8;
+  transition: background-color 150ms ease;
+}
+.app-main table > tbody > tr:hover {
+  background-color: #f8faff;
+}
+.app-main table > tfoot {
+  border-color: var(--border);
+}
+
+.app-main select:not([multiple]),
+.app-auth select:not([multiple]) {
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  border-color: var(--input);
+  background-color: var(--card);
+  padding-inline: 0.75rem;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+.app-main table select:not([multiple]),
+.app-main table input[data-slot="input"] {
+  height: 2.5rem;
+  border-radius: 0.625rem;
+}
+.app-main header select:not([multiple]) {
+  height: 2.75rem;
+}
+:is(.app-main, .app-auth, .app-top) :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="file"])):focus-visible {
+  outline: none;
+  border-color: #818cf8;
+  box-shadow: 0 0 0 4px rgb(99 102 241 / 0.15);
+}
+.app-main textarea {
+  border-radius: 0.75rem;
+  border-color: var(--input);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .glow,
+  .pulse-dot,
+  .sheen:hover::after {
+    animation: none;
+  }
+  .lift:hover {
+    transform: none;
+  }
+  .app-main table > tbody > tr,
+  .lift {
+    transition: none;
+  }
+}
+
+/* On the sign-in pages the one button of a form spans the card. */
+.app-auth form > [data-slot="button"][type="submit"] {
+  width: 100%;
+}
+
+/* Grouped fields and folded sections inside a screen. */
+.app-main fieldset[class~="border"] {
+  border-radius: 14px;
+  border-color: var(--border);
+  background-color: #fbfcfe;
+}
+.app-main details {
+  border-radius: 14px;
+  border-color: var(--border);
+}
+.app-main details > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.app-main legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  padding-inline: 0.25rem;
+}
+
+/* In a table of lines, plain text sits level with the fields beside it; the total stands out. */
+.app-main table [class~="min-h-8"] {
+  min-height: 2.5rem;
+}
+.app-main table > tfoot td {
+  padding-block: 0.75rem;
+  font-weight: 700;
+}
+.app-main [data-testid="form-total"] {
+  font-family: var(--font-heading);
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: var(--ink);
 }

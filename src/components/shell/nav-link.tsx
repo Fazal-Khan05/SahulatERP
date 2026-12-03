@@ -9,10 +9,10 @@ function isHere(pathname: string, href: string, exact: boolean): boolean {
 }
 
 const railItem =
-  "flex flex-none items-center justify-between gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[14.5px] text-muted-foreground min-[921px]:border-l-[3px] min-[921px]:border-transparent min-[921px]:py-2";
+  "flex flex-none items-center gap-3 rounded-xl px-3 py-2 text-[14px] whitespace-nowrap outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-sidebar-ring";
 
-/** An entry in the left rail; marks itself when its screen is open. */
-export function RailLink({ href, children }: { href: string; children: React.ReactNode }) {
+/** An entry in the side menu; marks itself when its screen is open. */
+export function RailLink({ href, icon, children }: { href: string; icon?: React.ReactNode; children: React.ReactNode }) {
   const here = isHere(usePathname(), href, href === "/");
   return (
     <Link
@@ -21,19 +21,21 @@ export function RailLink({ href, children }: { href: string; children: React.Rea
       className={cn(
         railItem,
         here
-          ? "bg-accent font-semibold text-foreground min-[921px]:border-l-primary min-[921px]:bg-card min-[921px]:shadow-sm"
-          : "hover:bg-foreground/5",
+          ? "bg-brand font-semibold text-white shadow-[0_10px_24px_-12px_var(--brand-from)]"
+          : "font-medium text-slate-300 hover:bg-white/[0.07] hover:text-white",
       )}
     >
+      {icon}
       {children}
     </Link>
   );
 }
 
-/** A rail entry whose screen is not built yet: visible, so the menu is honest, but not a link. */
-export function RailSoon({ children }: { children: React.ReactNode }) {
+/** A side-menu entry whose screen is not built yet: visible, so the menu is honest, but not a link. */
+export function RailSoon({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <span aria-disabled="true" title="Not built yet" className={cn(railItem, "cursor-default opacity-60")}>
+    <span aria-disabled="true" title="Not built yet" className={cn(railItem, "cursor-default font-medium text-slate-400 opacity-70")}>
+      {icon}
       {children}
     </span>
   );
@@ -47,8 +49,8 @@ export function TabLink({ href, exact = false, children }: { href: string; exact
       href={href}
       aria-current={here ? "page" : undefined}
       className={cn(
-        "flex-none whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium",
-        here ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:bg-foreground/5",
+        "flex-none rounded-[10px] px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-200",
+        here ? "bg-card font-semibold text-ink shadow-[0_1px_3px_rgb(15_23_42/0.1)]" : "text-muted-foreground hover:bg-white/70 hover:text-foreground",
       )}
     >
       {children}

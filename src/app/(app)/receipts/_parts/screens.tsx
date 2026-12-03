@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
-import { Card, Empty, PageHead } from "@/components/page-parts";
+import { PILL, Card, Empty, PageHead } from "@/components/page-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { requireTenant, type TenantSession } from "@/lib/auth/session";
 import { todayIso } from "@/lib/format";
@@ -19,9 +19,9 @@ const NO_ACCESS = "Your role does not include receipts.";
 const SELECT = "h-8 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-sm";
 
 function StatusPill({ status, testId }: { status: ReceiptStatus; testId?: string }) {
-  const tone = status === "posted" ? "bg-accent text-accent-foreground" : status === "draft" ? "bg-muted text-muted-foreground" : "bg-destructive/10 text-destructive";
+  const tone = status === "posted" ? PILL.good : status === "draft" ? PILL.quiet : PILL.bad;
   return (
-    <span data-testid={testId} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>
+    <span data-testid={testId} className={`rounded-full px-2.5 py-1 text-xs font-bold ${tone}`}>
       {STATUS_LABELS[status]}
     </span>
   );

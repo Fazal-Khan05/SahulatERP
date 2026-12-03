@@ -44,6 +44,10 @@ type Props = {
   compact?: boolean;
   /** The largest file this form may send. Larger ones are refused before anything is sent. */
   maxUploadBytes?: number;
+  /** Extra classes for the submit button, such as on the dark side menu. */
+  buttonClassName?: string;
+  /** A picture before the submit button's words. */
+  buttonIcon?: React.ReactNode;
 };
 
 /**
@@ -57,6 +61,8 @@ export function ActionForm({
   className,
   compact = false,
   maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
+  buttonClassName,
+  buttonIcon,
 }: Props) {
   const { state, ready, busy, run } = useFormAction(action);
   const form = useRef<HTMLFormElement>(null);
@@ -86,7 +92,10 @@ export function ActionForm({
         <p
           role="alert"
           data-testid="form-error"
-          className={cn("text-sm text-destructive", compact && "order-last basis-full")}
+          className={cn(
+            "rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-destructive animate-in fade-in-0 slide-in-from-top-1 duration-200",
+            compact && "order-last basis-full",
+          )}
         >
           {error}
         </p>
@@ -101,8 +110,9 @@ export function ActionForm({
         disabled={!ready || busy}
         variant={compact ? "outline" : "default"}
         size={compact ? "sm" : "default"}
-        className={compact ? undefined : "self-start"}
+        className={cn(compact ? undefined : "self-start", buttonClassName)}
       >
+        {buttonIcon}
         {busy && !compact ? "Working…" : submitLabel}
       </Button>
     </form>

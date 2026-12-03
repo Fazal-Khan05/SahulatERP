@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
-import { Card, Empty, PageHead } from "@/components/page-parts";
+import { PILL, Card, Empty, PageHead } from "@/components/page-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { requireTenant } from "@/lib/auth/session";
@@ -55,7 +55,7 @@ export function CashNav({ here }: { here: "accounts" | "transfers" | "expenses" 
 }
 
 export const Status = ({ status }: { status: "posted" | "cancelled" }) => (
-  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${status === "posted" ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"}`}>{status === "posted" ? "Posted" : "Cancelled"}</span>
+  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status === "posted" ? PILL.good : PILL.quiet}`}>{status === "posted" ? "Posted" : "Cancelled"}</span>
 );
 
 export function Books({ title, lines }: { title: string; lines: JournalLine[] }) {

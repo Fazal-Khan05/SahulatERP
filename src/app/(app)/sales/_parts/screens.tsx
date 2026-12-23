@@ -38,12 +38,12 @@ import { SalesForm } from "./sales-form";
 const NO_ACCESS = "Your role does not include sales documents.";
 const SWITCHED_OFF = "Sales is switched off for this company.";
 /** Why this member cannot open the sales screens at all, or null. */
-const closed = (session: Session) => (!session.modules.sales ? SWITCHED_OFF : !can(session.role, "sales.read") && !can(session.role, "delivery.read") ? NO_ACCESS : null);
+const closed = (session: Session) => (!session.modules.sales ? SWITCHED_OFF : !can(session, "sales.read") && !can(session, "delivery.read") ? NO_ACCESS : null);
 const NO_WRITE = "Your role cannot write sales documents.";
 const plainNumber = (amount: Decimal) => amount.toFixed(AMOUNT_SCALE).replace(/\.?0+$/, "");
 /** The kind of document a list shows: the one asked for, where this member may see it. The warehouse starts on delivery notes. */
 const kindOf = (session: Session, value: string | string[] | undefined): SalesKind => {
-  const team = can(session.role, "sales.read");
+  const team = can(session, "sales.read");
   if (isSalesKind(value) && (team || (value !== "quotation" && value !== "invoice" && value !== "credit_note"))) return value;
   return team ? "order" : "delivery";
 };
@@ -76,7 +76,7 @@ export async function SalesListScreen({ searchParams }: { searchParams: Promise<
   const search = typeof query.q === "string" ? query.q : "";
   const [{ rows, more }, toDeliver] = await Promise.all([all ? listAllSales(session, search) : listSalesDocuments(session, { kind, search }), !all && kind === "delivery" ? listOrdersToDeliver(session) : []]);
   // A delivery note has no total, and the warehouse is not shown what an order sells for.
-  const showTotals = (all || kind !== "delivery") && can(session.role, "sales.read");
+  const showTotals = (all || kind !== "delivery") && can(session, "sales.read");
   const tab = (other: SalesKind | "all") => (
     <Link
       href={`/sales?kind=${other}`}
@@ -106,24 +106,24 @@ export async function SalesListScreen({ searchParams }: { searchParams: Promise<
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <nav aria-label="Kind of document" className="flex gap-1">
           {tab("order")}
-          {can(session.role, "sales.read") ? tab("quotation") : null}
-          {can(session.role, "delivery.read") ? tab("delivery") : null}
-          {can(session.role, "sales.read") ? tab("invoice") : null}
-          {can(session.role, "sales.read") ? tab("credit_note") : null}
+          {can(session, "sales.read") ? tab("quotation") : null}
+          {can(session, "delivery.read") ? tab("delivery") : null}
+          {can(session, "sales.read") ? tab("invoice") : null}
+          {can(session, "sales.read") ? tab("credit_note") : null}
           {tab("all")}
         </nav>
-        {!all && isEntryKind(kind) && can(session.role, "sales.manage") ? (
+        {!all && isEntryKind(kind) && can(session, "sales.manage") ? (
           <Link href={`/sales/new?kind=${kind}`} className={buttonVariants({ className: "ml-auto" })}>
             New {KIND_LABELS[kind].toLowerCase()}
           </Link>
         ) : null}
-        {!all && kind === "invoice" && can(session.role, "sales.manage") ? (
+        {!all && kind === "invoice" && can(session, "sales.manage") ? (
           <Link href="/sales/new-invoice" className={buttonVariants({ className: "ml-auto" })}>
             New invoice
           </Link>
         ) : null}
-        {!all && kind === "invoice" && can(session.role, "counter_sale.manage") ? (
-          <Link href="/sales/counter" className={buttonVariants({ variant: can(session.role, "sales.manage") ? "outline" : "default", className: can(session.role, "sales.manage") ? undefined : "ml-auto" })}>
+        {!all && kind === "invoice" && can(session, "counter_sale.manage") ? (
+          <Link href="/sales/counter" className={buttonVariants({ variant: can(session, "sales.manage") ? "outline" : "default", className: can(session, "sales.manage") ? undefined : "ml-auto" })}>
             New counter sale
           </Link>
         ) : null}
@@ -212,7 +212,7 @@ async function formChoices(session: Session) {
     warehouses: warehouses.map((w) => ({ id: w.id, name: w.name })),
     team: salesPeople,
     salesPeople: salesPeople.filter((person) => person.offered).map(personChoice),
-    salesTeamHref: can(session.role, "sales_team.manage") ? "/settings/sales-team" : null,
+    salesTeamHref: can(session, "sales_team.manage") ? "/settings/sales-team" : null,
   };
 }
 
@@ -243,7 +243,7 @@ export async function NewSalesScreen({ searchParams }: { searchParams: Promise<{
   const session = await requireTenant();
   const kind = entryKindOf((await searchParams).kind);
   const title = `New ${KIND_LABELS[kind].toLowerCase()}`;
-  if (closed(session) || !can(session.role, "sales.manage")) {
+  if (closed(session) || !can(session, "sales.manage")) {
     return (
       <>
         <PageHead title={title} />
@@ -456,7 +456,7 @@ function Facts({ document, team, customerLink, sales = true }: { document: Sales
 export async function CounterSaleScreen() {
   const session = await requireTenant();
   const title = "New counter sale";
-  if (closed(session) || !can(session.role, "counter_sale.manage")) {
+  if (closed(session) || !can(session, "counter_sale.manage")) {
     return (
       <>
         <PageHead title={title} />
@@ -500,7 +500,7 @@ export async function CounterSaleScreen() {
 export async function NewInvoiceScreen() {
   const session = await requireTenant();
   const title = "New invoice";
-  if (closed(session) || !can(session.role, "sales.manage")) {
+  if (closed(session) || !can(session, "sales.manage")) {
     return (
       <>
         <PageHead title={title} />
@@ -557,10 +557,10 @@ export async function SalesDocumentScreen({ params, searchParams }: { params: Pr
   const [{ id }, { refused, bought }] = await Promise.all([params, searchParams]);
   const document = await getSalesDocument(session, id);
   if (!document) notFound();
-  const manager = can(session.role, "sales.manage");
-  const approver = can(session.role, "sales.approve_credit");
+  const manager = can(session, "sales.manage");
+  const approver = can(session, "sales.approve_credit");
   // The warehouse reads orders to deliver them: what and how much, not what it sells for.
-  const team = can(session.role, "sales.read");
+  const team = can(session, "sales.read");
   const loadedAt = document.updatedAt.toISOString();
   const label = KIND_LABELS[document.kind];
   const back = (
@@ -682,7 +682,7 @@ export async function SalesDocumentScreen({ params, searchParams }: { params: Pr
       <div className="flex max-w-5xl flex-col gap-5">
         {linked}
         <Card>
-          <Facts document={document} team={people} customerLink={can(session.role, "customer.read")} sales={team} />
+          <Facts document={document} team={people} customerLink={can(session, "customer.read")} sales={team} />
           <LinesTable document={document} prices={team} />
         </Card>
 
@@ -726,7 +726,7 @@ export async function SalesDocumentScreen({ params, searchParams }: { params: Pr
               <p className="text-sm text-muted-foreground">Everything on this order has been delivered. A delivery note is invoiced from its own page.</p>
             ) : (
               <div className="flex flex-col gap-4">
-                {can(session.role, "delivery.manage") ? (
+                {can(session, "delivery.manage") ? (
                   <div>
                     <p className="mb-2 text-sm text-muted-foreground">A delivery note starts with everything still to deliver; bring the quantities down for a part delivery.</p>
                     <ActionForm action={startDeliveryAction.bind(null, document.id)} submitLabel="Make a delivery note" compact />
@@ -798,8 +798,8 @@ export async function SalesDocumentScreen({ params, searchParams }: { params: Pr
 /** A delivery note: a draft to fill in and post, or a posted or cancelled note to read. No prices: it is a goods document. */
 async function DeliveryNote({ session, document, back, bought }: { session: Session; document: NonNullable<Awaited<ReturnType<typeof getSalesDocument>>>; back: React.ReactNode; bought?: string | string[] }) {
   const [rows, invoices, journal] = await Promise.all([getDeliveryRows(session, document), listInvoicesOf(session, document.id), document.status === "draft" ? null : getDocumentJournal(session, "delivery_note", document.id)]);
-  const writer = can(session.role, "delivery.manage");
-  const biller = can(session.role, "sales.manage");
+  const writer = can(session, "delivery.manage");
+  const biller = can(session, "sales.manage");
   const billed = invoices.find((invoice) => invoice.status === "submitted");
   const drafted = invoices.find((invoice) => invoice.status === "draft");
   const loadedAt = document.updatedAt.toISOString();
@@ -858,7 +858,7 @@ async function DeliveryNote({ session, document, back, bought }: { session: Sess
       <PageHead title={document.number ?? "Draft delivery note"} sub={`Delivery note for ${document.customerName}`} />
       <div className="flex max-w-5xl flex-col gap-5">
         <Card>
-          <Facts document={document} team={[]} customerLink={can(session.role, "customer.read")} sales={false} />
+          <Facts document={document} team={[]} customerLink={can(session, "customer.read")} sales={false} />
           <div className="overflow-x-auto">
             <table aria-label="Lines" className="w-full min-w-[420px] text-left text-sm">
               <thead className="border-b text-muted-foreground">
@@ -980,7 +980,7 @@ function Books({ journal }: { journal: Journal }) {
 
 /** A sales invoice: a draft to check and post, or a posted invoice to read, with what it put into the books. */
 async function Invoice({ session, document, back, bought }: { session: Session; document: NonNullable<Awaited<ReturnType<typeof getSalesDocument>>>; back: React.ReactNode; bought?: string | string[] }) {
-  const manager = can(session.role, "sales.manage");
+  const manager = can(session, "sales.manage");
   const loadedAt = document.updatedAt.toISOString();
   const source = document.source;
   const direct = source?.kind === "order";
@@ -1065,7 +1065,7 @@ async function Invoice({ session, document, back, bought }: { session: Session; 
           </p>
         ) : null}
         <Card>
-          <Facts document={document} team={people} customerLink={can(session.role, "customer.read")} />
+          <Facts document={document} team={people} customerLink={can(session, "customer.read")} />
           <LinesTable document={document} />
         </Card>
         {journal ? <Books journal={journal} /> : null}
@@ -1122,7 +1122,7 @@ async function Invoice({ session, document, back, bought }: { session: Session; 
                 ))}
               </ul>
             )}
-            {!can(session.role, "credit_note.manage") ? (
+            {!can(session, "credit_note.manage") ? (
               <p className="text-sm text-muted-foreground">An owner, an accountant or the sales manager records a return.</p>
             ) : draftNote ? (
               <Link href={`/sales/${draftNote.id}`} className={buttonVariants({ variant: "outline" })}>
@@ -1143,7 +1143,7 @@ async function Invoice({ session, document, back, bought }: { session: Session; 
 
 /** A credit note: a draft to fill in and post, or a posted one to read, with what it put into the books and what it was set against. */
 async function CreditNote({ session, document, back }: { session: Session; document: NonNullable<Awaited<ReturnType<typeof getSalesDocument>>>; back: React.ReactNode }) {
-  const writer = can(session.role, "credit_note.manage");
+  const writer = can(session, "credit_note.manage");
   const loadedAt = document.updatedAt.toISOString();
   const source = document.source;
   const facts = await getCreditNoteFacts(session, document);
@@ -1213,7 +1213,7 @@ async function CreditNote({ session, document, back }: { session: Session; docum
       <PageHead title={document.number ?? "Draft credit note"} sub={`Credit note for ${document.customerName}`} />
       <div className="flex max-w-5xl flex-col gap-5">
         <Card>
-          <Facts document={document} team={people} customerLink={can(session.role, "customer.read")} />
+          <Facts document={document} team={people} customerLink={can(session, "customer.read")} />
           <LinesTable document={document} />
         </Card>
         {document.status === "submitted" ? (
@@ -1262,7 +1262,7 @@ async function CreditNote({ session, document, back }: { session: Session; docum
             </p>
           </Card>
         ) : null}
-        {document.status === "submitted" && facts.left.gt(0) && can(session.role, "credit_note.apply") && facts.open.length > 0 ? (
+        {document.status === "submitted" && facts.left.gt(0) && can(session, "credit_note.apply") && facts.open.length > 0 ? (
           <Card title="Set the credit against invoices">
             <ActionForm action={applyCreditAction.bind(null, document.id)} submitLabel="Set against these invoices">
               <Field label="From" name="date" id="apply-date" type="date" defaultValue={latest(document.date)} min={document.date} required className="max-w-[12rem]" />

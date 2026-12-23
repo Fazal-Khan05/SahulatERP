@@ -10,7 +10,7 @@ import { checklist, type CheckLine, type PeriodState, type YearClose } from "./r
 // the auditor who works in every branch.
 
 export function requirePeriodClose(ctx: TenantContext): void {
-  if (!can(ctx.role, "period_close.read")) throw new UserError("Only an owner, an accountant or an auditor can see the period close.");
+  if (!can(ctx, "period_close.read")) throw new UserError("Only an owner, an accountant or an auditor can see the period close.");
   if (ctx.branchIds !== null) throw new UserError("The books are closed by someone who works in every branch.");
 }
 

@@ -12,6 +12,7 @@ import { formatIsoDate } from "@/modules/currencies/rules";
 import { getMarketPurchaseOfPayment } from "@/modules/market-purchases/queries";
 import { getPayment, getPaymentChoices, getWithholdingPosition, listBillsOwed, listOpeningOwed, listPayments, type OpeningSettlement, type PaymentAllocation } from "@/modules/supplier-payments/queries";
 import { listOtherTaxUnpaid } from "@/modules/tax-paid-over/queries";
+import { taxNotShown } from "@/modules/tax-paid-over/rules";
 import { CHEQUE_STATUS_LABELS, PAYMENT_STATUS_LABELS, impliedRate, type BillOwed, type OpeningOwed } from "@/modules/supplier-payments/rules";
 import { WITHHOLDING_KIND_LABELS, type WithholdingKind } from "@/modules/tax/rules";
 import { can } from "@/modules/tenant/rules";
@@ -40,13 +41,13 @@ function openingRows(owed: readonly OpeningOwed[], held: readonly OpeningSettlem
 
 export async function PaymentsScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_payment.read") || !session.modules.purchasing) return <Refused title="Supplier payments">{NO_PAYMENTS}</Refused>;
+  if (!can(session, "supplier_payment.read") || !session.modules.purchasing) return <Refused title="Supplier payments">{NO_PAYMENTS}</Refused>;
   const { rows, more } = await listPayments(session);
   return (
     <>
       <PageHead title="Supplier payments" sub="Money paid to suppliers: against their bills, or ahead of them as an advance." />
       <Sections session={session} current="/purchases/payments" />
-      {can(session.role, "supplier_payment.manage") ? (
+      {can(session, "supplier_payment.manage") ? (
         <p className="mb-4">
           <Link href="/purchases/payments/new" className={buttonVariants()}>
             New supplier payment
@@ -105,7 +106,7 @@ export async function PaymentsScreen() {
 
 export async function NewPaymentScreen({ searchParams }: { searchParams: Promise<{ supplier?: string | string[]; branch?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_payment.manage") || !session.modules.purchasing) return <Refused title="New supplier payment">Only an owner or an accountant can pay suppliers.</Refused>;
+  if (!can(session, "supplier_payment.manage") || !session.modules.purchasing) return <Refused title="New supplier payment">Only an owner or an accountant can pay suppliers.</Refused>;
   const query = await searchParams;
   const choices = await getPaymentChoices(session);
   const supplier = choices.suppliers.find((row) => row.id === first(query.supplier));
@@ -189,13 +190,13 @@ export async function NewPaymentScreen({ searchParams }: { searchParams: Promise
 
 export async function PaymentScreen({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ refused?: string | string[]; saved?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_payment.read") || !session.modules.purchasing) return <Refused title="Supplier payment">{NO_PAYMENTS}</Refused>;
+  if (!can(session, "supplier_payment.read") || !session.modules.purchasing) return <Refused title="Supplier payment">{NO_PAYMENTS}</Refused>;
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const payment = await getPayment(session, id);
   if (!payment) notFound();
   const loadedAt = payment.updatedAt.toISOString();
   const back = <Back href="/purchases/payments" label="Supplier payments" />;
-  const manage = can(session.role, "supplier_payment.manage");
+  const manage = can(session, "supplier_payment.manage");
   const today = todayIso(new Date());
 
   if (payment.status === "draft" && manage) {
@@ -301,7 +302,7 @@ export async function PaymentScreen({ params, searchParams }: { params: Promise<
                 </span>
               ) : null}
             </dd>
-            {payment.journalId && can(session.role, "journal.read") ? (
+            {payment.journalId && can(session, "journal.read") ? (
               <>
                 <dt className="text-muted-foreground">In the books</dt>
                 <dd>
@@ -419,9 +420,10 @@ const monthWords = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} 
 
 /** What has been withheld and not yet paid over, with the form that records a challan, and the challans recorded. Shown under Withholding tax. */
 export async function ChallanCards({ session }: { session: TenantSession }) {
-  if (!can(session.role, "supplier_payment.read")) return null;
+  if (!can(session, "supplier_payment.read")) return null;
   const [{ unpaid: onBills, challans }, choices, other] = await Promise.all([getWithholdingPosition(session), getPaymentChoices(session), listOtherTaxUnpaid(session)]);
-  const record = can(session.role, "supplier_payment.manage") && session.branchIds === null && choices.accounts.length > 0;
+  const record = can(session, "supplier_payment.manage") && session.branchIds === null && choices.accounts.length > 0;
+  const hidden = taxNotShown(session);
   // One list of everything still to be paid: withheld on supplier bills, withheld on expenses, and deducted from salaries.
   type Unpaid = { key: string; field: "entryId" | "expenseEntryId" | "runId"; id: string; date: string; tax: string; from: string; document: string; line: string; amount: Decimal };
   const unpaid: Unpaid[] = [
@@ -469,8 +471,9 @@ export async function ChallanCards({ session }: { session: TenantSession }) {
       <Card title="Tax withheld, not yet paid to the government" className="max-w-5xl">
         <p className="mb-3 text-sm text-muted-foreground" data-testid="challan-scope">
           {session.branchIds === null
-            ? "Everything withheld and not yet paid over: from suppliers on their bills and on expenses, and from salaries by the payroll runs. A challan pays whole amounts of one kind of tax; tax deducted from salaries is paid with an income tax challan."
+            ? `${hidden === null ? "Everything" : "Tax"} withheld and not yet paid over: from suppliers on their bills and on expenses, and from salaries by the payroll runs. A challan pays whole amounts of one kind of tax; tax deducted from salaries is paid with an income tax challan.`
             : "Tax withheld on the supplier bills of your branches and not yet paid over. Tax withheld on expenses and deducted from salaries, and the recording of challans, are with someone who works in every branch."}
+          {hidden === null || session.branchIds !== null ? null : ` ${hidden}`}
         </p>
         {unpaid.length === 0 ? (
           <Empty>Nothing withheld is waiting to be paid over.</Empty>
@@ -540,7 +543,7 @@ export async function ChallanCards({ session }: { session: TenantSession }) {
                 {challans.map((challan) => (
                   <tr key={challan.id}>
                     <td className="py-2 pr-4 font-medium whitespace-nowrap">
-                      {can(session.role, "journal.read") ? (
+                      {can(session, "journal.read") ? (
                         <Link href={`/journals/${challan.journalId}`} className="underline-offset-4 hover:underline">
                           {challan.number}
                         </Link>

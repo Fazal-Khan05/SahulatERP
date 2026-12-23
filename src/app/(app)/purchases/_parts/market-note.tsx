@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import type { MarketPurchaseView } from "@/modules/market-purchases/queries";
-import { can, type MemberRole } from "@/modules/tenant/rules";
+import { can, type Access } from "@/modules/tenant/rules";
 
 /** The button that opens the quick market purchase screen, for the lists of the buying screens. */
-export function MarketPurchaseButton({ role }: { role: MemberRole }) {
-  if (!can(role, "market_purchase.manage")) return null;
+export function MarketPurchaseButton({ who }: { who: Access }) {
+  if (!can(who, "market_purchase.manage")) return null;
   return (
     <Link href="/purchases/market" className={buttonVariants({ variant: "outline" })}>
       Quick market purchase

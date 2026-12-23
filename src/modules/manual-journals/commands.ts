@@ -13,7 +13,7 @@ import { draftTotals, readDraft, type Draft, type RawDraft } from "./rules";
 import { manualJournalLines, manualJournals } from "./schema";
 
 function requireManager(ctx: TenantContext): void {
-  if (!can(ctx.role, "journal.manage")) throw new UserError("Only an owner or an accountant can write journals.");
+  if (!can(ctx, "journal.manage")) throw new UserError("Only an owner or an accountant can write journals.");
 }
 
 const NOT_HERE = "That journal is not in this company.";

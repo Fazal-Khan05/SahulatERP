@@ -18,7 +18,7 @@ import { goodsReceiptLines, goodsReceipts, purchaseOrderLines, purchaseOrders } 
 // journal in the same transaction, or refuses.
 
 function requirePermission(ctx: TenantContext, permission: Permission, refusal: string): void {
-  if (!can(ctx.role, permission)) throw new UserError(refusal);
+  if (!can(ctx, permission)) throw new UserError(refusal);
 }
 
 const ONLY_BOOKS = "Only an owner or an accountant can write purchase orders.";

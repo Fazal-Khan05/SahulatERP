@@ -36,7 +36,7 @@ import { stockAdjustmentLines, stockAdjustments, stockCountLines, stockCounts, s
 // takes the number, moves the stock and posts the journal in the same transaction, or refuses.
 
 function requirePermission(ctx: TenantContext, permission: Permission, refusal: string): void {
-  if (!can(ctx.role, permission)) throw new UserError(refusal);
+  if (!can(ctx, permission)) throw new UserError(refusal);
 }
 
 const ONLY_WAREHOUSE = "Only an owner, an accountant or the warehouse can do that.";

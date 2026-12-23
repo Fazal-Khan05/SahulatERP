@@ -7,7 +7,7 @@ import { can, type TenantContext } from "@/modules/tenant/rules";
 import type { RuleOnDay } from "./rules";
 
 export function requireCashBank(ctx: TenantContext): void {
-  if (!can(ctx.role, "cash_bank.read")) throw new UserError("Your role does not include cash and bank.");
+  if (!can(ctx, "cash_bank.read")) throw new UserError("Your role does not include cash and bank.");
 }
 
 const exact = (value: string | null) => new Decimal(value ?? "0");
@@ -56,7 +56,8 @@ export async function listTransfers(ctx: TenantContext): Promise<TransferRow[]> 
 export type JournalLine = { account: string; debit: Decimal; credit: Decimal; description: string | null };
 
 async function journalLinesOf(ctx: TenantContext, journalId: string | null): Promise<JournalLine[]> {
-  if (!journalId) return [];
+  // A journal is shown whole or not at all: without Accounts and reports the database gives only some of its lines.
+  if (!journalId || !can(ctx, "journal.read")) return [];
   const rows = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx.execute<{ account: string; debit: string; credit: string; description: string | null }>(sql`
       select a.code || ' ' || a.name as account, l.debit::text, l.credit::text, l.description

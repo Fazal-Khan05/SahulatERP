@@ -42,7 +42,7 @@ export type PrintableDocument = {
  */
 export async function selectPreviousBalance(tx: Tx, ctx: TenantContext, document: Pick<SalesDocument, "id" | "kind" | "status" | "number" | "date" | "customerId" | "currency">): Promise<Decimal | null> {
   if (document.kind !== "invoice" || document.status !== "submitted" || document.number === null) return null;
-  if (!can(ctx.role, "recovery.read") || ctx.branchIds !== null) return null;
+  if (!can(ctx, "recovery.read") || ctx.branchIds !== null) return null;
   const [walkIn, base] = await Promise.all([isWalkInCustomer(tx, ctx.tenantId, document.customerId), selectBaseCurrency(tx, ctx.tenantId)]);
   if (walkIn || base !== document.currency) return null;
   // The statement's first row is the balance brought forward, written before everything. An invoice's
@@ -62,7 +62,7 @@ export async function selectPreviousBalance(tx: Tx, ctx: TenantContext, document
 export async function getPrintableDocument(ctx: TenantContext, id: string): Promise<PrintableDocument | null> {
   const document = await getSalesDocument(ctx, id);
   if (!document || document.number === null || !printable(document.status)) return null;
-  const prices = showsPrices(document.kind) && can(ctx.role, "sales.read");
+  const prices = showsPrices(document.kind) && can(ctx, "sales.read");
   const { showPreviousBalance } = await getPrintSettings(ctx);
   const sellers = document.shares.length > 0 ? document.shares.map((share) => share.userId) : document.salespersonId ? [document.salespersonId] : [];
   const { snapshot, customer, phones, team, previousBalance } = await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
@@ -79,7 +79,7 @@ export async function getPrintableDocument(ctx: TenantContext, id: string): Prom
         .where(and(eq(contacts.tenantId, ctx.tenantId), eq(contacts.customerId, document.customerId), isNotNull(contacts.phone)))
         .orderBy(desc(contacts.isPrimary), asc(contacts.createdAt))
         .limit(3),
-      can(ctx.role, "sales.read") && sellers.length > 0
+      can(ctx, "sales.read") && sellers.length > 0
         ? selectSalesTeam(tx)
         : Promise.resolve([]),
       prices && showPreviousBalance ? selectPreviousBalance(tx, ctx, document) : Promise.resolve(null),

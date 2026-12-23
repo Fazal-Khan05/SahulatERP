@@ -32,7 +32,7 @@ import { cashFlow, cashFlowTable, ownerFigures, type CashFlowEntry, type OwnerFi
 // the reader may see: a member limited to some branches gets the books of those branches only.
 
 export function requireReportAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "report.read")) throw new UserError("Only an owner, an accountant or an auditor can see the ledger reports.");
+  if (!can(ctx, "report.read")) throw new UserError("Only an owner, an accountant or an auditor can see the ledger reports.");
 }
 
 /**

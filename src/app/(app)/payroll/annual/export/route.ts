@@ -12,7 +12,7 @@ const plain = (status: number, message: string) => new Response(message, { statu
 export async function GET(request: NextRequest) {
   const user = await getSessionUser();
   const session = user ? await getTenantSession() : null;
-  if (!session || !session.modules.payroll || !can(session.role, "payroll.read")) return plain(404, "Not found");
+  if (!session || !session.modules.payroll || !can(session, "payroll.read")) return plain(404, "Not found");
   const year = Number(request.nextUrl.searchParams.get("year"));
   try {
     const { csv } = await getAnnualStatement(session, year);

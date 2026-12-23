@@ -31,9 +31,9 @@ function status(person: SalesPerson): string {
 
 async function SalesTeam({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
-  if (!can(session.role, "sales_team.read")) return <p className="text-muted-foreground">Your role does not include the sales team.</p>;
+  if (!can(session, "sales_team.read")) return <p className="text-muted-foreground">Your role does not include the sales team.</p>;
   const [people, query] = await Promise.all([listSalesTeam(session), searchParams]);
-  const manage = can(session.role, "sales_team.manage");
+  const manage = can(session, "sales_team.manage");
   const typed = typeof query.q === "string" ? query.q.trim() : "";
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
   const team = people.filter(onSalesTeam);

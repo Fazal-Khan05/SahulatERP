@@ -21,7 +21,7 @@ const EXPENSE_ROWS = 5;
 
 /** Why this member cannot open the cash and bank screens, or null. */
 export const closed = (session: Session) =>
-  !session.modules.cash_bank ? "Cash and bank is switched off for this company." : !can(session.role, "cash_bank.read") ? "Your role does not include cash and bank." : null;
+  !session.modules.cash_bank ? "Cash and bank is switched off for this company." : !can(session, "cash_bank.read") ? "Your role does not include cash and bank." : null;
 
 export function Shut({ title, why }: { title: string; why: string }) {
   return (
@@ -106,7 +106,9 @@ export async function AccountsScreen() {
   const session = await requireTenant();
   const why = closed(session);
   if (why) return <Shut title="Cash and bank" why={why} />;
-  const manager = can(session.role, "cash_bank.manage");
+  const manager = can(session, "cash_bank.manage");
+  // A cash or bank account is an account of the chart, which is part of Accounts and reports.
+  const adds = manager && can(session, "account.manage");
   const rows = await listCashBankAccounts(session);
   return (
     <>
@@ -140,7 +142,7 @@ export async function AccountsScreen() {
                       {row.balance === null ? "Not shown" : formatAmount(row.balance)}
                     </td>
                     <td className="py-2 text-right">
-                      {manager && !row.archived && row.balance !== null && row.balance.isZero() ? <ActionForm action={archiveAccountAction.bind(null, row.id, row.updatedAt)} submitLabel="Archive" compact /> : null}
+                      {adds && !row.archived && row.balance !== null && row.balance.isZero() ? <ActionForm action={archiveAccountAction.bind(null, row.id, row.updatedAt)} submitLabel="Archive" compact /> : null}
                     </td>
                   </tr>
                 ))}
@@ -153,7 +155,7 @@ export async function AccountsScreen() {
               : "What each account holds is shown to those who work in every branch: you do not see every posting to it."}
           </p>
         </Card>
-        {manager ? (
+        {adds ? (
           <Card title="Add an account">
             <ActionForm action={addAccountAction} submitLabel="Add account">
               <div className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
@@ -199,7 +201,7 @@ export async function TransfersScreen() {
   const why = closed(session);
   if (why) return <Shut title="Transfers" why={why} />;
   // Money is moved between the company's accounts by someone who works in every branch.
-  const manager = can(session.role, "cash_bank.manage") && session.branchIds === null;
+  const manager = can(session, "cash_bank.manage") && session.branchIds === null;
   const [rows, accounts] = await Promise.all([listTransfers(session), listCashBankAccounts(session)]);
   const usable = accounts.filter((a) => !a.archived);
   return (
@@ -309,7 +311,7 @@ export async function TransferScreen({ params }: { params: Promise<{ id: string 
         </p>
         <Books title="In the books" lines={transfer.journal} />
         <Books title="Taken back" lines={transfer.reversal} />
-        {transfer.status === "posted" && can(session.role, "cash_bank.manage") ? <CancelCard action={cancelTransferAction.bind(null, transfer.id)} word="transfer" /> : null}
+        {transfer.status === "posted" && can(session, "cash_bank.manage") ? <CancelCard action={cancelTransferAction.bind(null, transfer.id)} word="transfer" /> : null}
       </div>
     </>
   );
@@ -327,7 +329,7 @@ export async function ExpensesScreen() {
       <PageHead title="Expenses" sub="Money spent out of a cash or bank account: what it was for, who was paid, and any tax withheld." />
       <CashNav here="expenses" />
       <Card className="max-w-5xl">
-        {can(session.role, "cash_bank.manage") ? (
+        {can(session, "cash_bank.manage") ? (
           <div className="mb-3 flex">
             <Link href="/cash-bank/expenses/new" className={buttonVariants({ className: "ml-auto" })}>
               New expense
@@ -377,7 +379,7 @@ export async function ExpensesScreen() {
 
 export async function NewExpenseScreen() {
   const session = await requireTenant();
-  const why = closed(session) ?? (can(session.role, "cash_bank.manage") ? null : "Only the owner or an accountant spends the company's money.");
+  const why = closed(session) ?? (can(session, "cash_bank.manage") ? null : "Only the owner or an accountant spends the company's money.");
   if (why) return <Shut title="New expense" why={why} />;
   const today = todayIso(new Date());
   const choices = await getExpenseChoices(session, today);
@@ -577,7 +579,7 @@ export async function ExpenseScreen({ params, searchParams }: { params: Promise<
         <ReceiptsCard session={session} expenseId={expense.id} />
         <Books title="In the books" lines={expense.journal} />
         <Books title="Taken back" lines={expense.reversal} />
-        {expense.status === "posted" && can(session.role, "cash_bank.manage") ? (
+        {expense.status === "posted" && can(session, "cash_bank.manage") ? (
           expense.taxPaidOver ? (
             <Card title="This expense stands">
               <p className="text-sm text-muted-foreground" data-testid="expense-stands">

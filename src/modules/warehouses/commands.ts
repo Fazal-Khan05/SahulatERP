@@ -9,7 +9,7 @@ import { warehouses } from "./schema";
 
 /** Adds a warehouse to one of the company's branches. */
 export async function createWarehouse(ctx: TenantContext, raw: { name?: unknown; branchId?: unknown }): Promise<{ id: string }> {
-  if (!can(ctx.role, "warehouse.create")) throw new UserError("Only an owner can add a warehouse.");
+  if (!can(ctx, "warehouse.create")) throw new UserError("Only an owner can add a warehouse.");
   const name = cleanText(raw.name);
   if (name === "" || name.length > 80) throw new UserError("Enter the warehouse name, in up to 80 characters.");
   const branchId = raw.branchId;

@@ -15,7 +15,7 @@ import { readTaxChallan, type RawTaxChallan } from "./rules";
 const uuids = (list: readonly string[]) => `{${list.join(",")}}`;
 
 export async function recordTaxChallan(ctx: TenantContext, raw: RawTaxChallan): Promise<{ number: string }> {
-  if (!can(ctx.role, "supplier_payment.manage")) throw new UserError("Only an owner or an accountant can record a challan.");
+  if (!can(ctx, "supplier_payment.manage")) throw new UserError("Only an owner or an accountant can record a challan.");
   if (ctx.branchIds !== null) throw new UserError("A challan is for the whole company: only someone who works in every branch can record one.");
   const read = readTaxChallan(raw);
   if (!read.ok) throw new UserError(read.reason);

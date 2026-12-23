@@ -9,7 +9,7 @@ import { lookup, toBaseQuantity, type ItemInput, type ItemLookups } from "./rule
 import { itemCategories, itemUnits, items, units } from "./schema";
 
 export function requireItemAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "item.read")) throw new UserError("Your role does not include the item list.");
+  if (!can(ctx, "item.read")) throw new UserError("Your role does not include the item list.");
 }
 
 export type Named = { id: string; name: string; code?: string | null };

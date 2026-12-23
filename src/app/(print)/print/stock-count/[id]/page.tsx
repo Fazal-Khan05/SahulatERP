@@ -29,7 +29,7 @@ export default function PrintCountSheetPage({ params }: PageProps<"/print/stock-
 async function CountSheet({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireTenant();
   const { id } = await params;
-  if (!can(session.role, "stock_count.read") || !session.modules.inventory) notFound();
+  if (!can(session, "stock_count.read") || !session.modules.inventory) notFound();
   const count = await getStockCount(session, id);
   if (!count) notFound();
   return (

@@ -27,7 +27,7 @@ export default function PrintPaymentsReceivedPage({ searchParams }: PageProps<"/
 
 async function PrintPaymentsReceived({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
-  if (!session.modules.collections || !can(session.role, "receipt.read")) notFound();
+  if (!session.modules.collections || !can(session, "receipt.read")) notFound();
   const filter = await loadReceivedFilter(session, await searchParams);
   const { table } = await getPaymentsReceived(session, filter, PRINT_LIMIT).catch((error: unknown) => {
     if (error instanceof UserError) notFound();

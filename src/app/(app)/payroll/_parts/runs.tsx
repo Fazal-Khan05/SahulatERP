@@ -30,7 +30,7 @@ export async function RunsScreen() {
   const why = closed(session);
   if (why) return <Shut title="Payroll runs" why={why} />;
   const runs = await listRuns(session);
-  const mayWorkOut = can(session.role, "payroll.manage") && session.branchIds === null;
+  const mayWorkOut = can(session, "payroll.manage") && session.branchIds === null;
   return (
     <>
       <PageHead title="Payroll runs" sub="Each month's payroll: worked out, reviewed, approved into the books, and paid." />
@@ -130,13 +130,13 @@ export async function RunScreen({ params }: { params: Promise<{ id: string }> })
   const run = await getRun(session, id);
   if (!run) notFound();
   const wide = session.branchIds === null;
-  const manage = can(session.role, "payroll.manage") && wide;
-  const approve = can(session.role, "payroll_run.approve") && wide;
-  const pay = can(session.role, "payroll_run.pay") && wide;
+  const manage = can(session, "payroll.manage") && wide;
+  const approve = can(session, "payroll_run.approve") && wide;
+  const pay = can(session, "payroll_run.pay") && wide;
   const open = run.status === "draft" || run.status === "reviewed";
   const accounts = run.status === "approved" && pay ? await listPayingAccounts(session) : [];
   // Step 42: the bank file is for whoever prepares or makes the payment, across the whole company.
-  const banker = (can(session.role, "payroll.manage") || pay) && wide;
+  const banker = (can(session, "payroll.manage") || pay) && wide;
   const bankFile = (run.status === "approved" || run.status === "paid") && banker ? await getBankFile(session, run.id) : null;
   const journal = approvalJournal(run);
   return (

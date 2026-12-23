@@ -70,7 +70,7 @@ type ViewRow = {
  * does not read purchase orders (which carry cost): the warehouse and the sales team.
  */
 async function marketPurchaseOf(ctx: TenantContext, column: "id" | "order_id" | "receipt_id" | "bill_id" | "payment_id", documentId: string): Promise<MarketPurchaseView | null> {
-  if (!isUuid(documentId) || !can(ctx.role, "purchase_order.read")) return null;
+  if (!isUuid(documentId) || !can(ctx, "purchase_order.read")) return null;
   const rows = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx.execute<ViewRow>(sql`
       select m.id, m.seller_name, m.seller_phone, m.memo_no, m.order_id, o.number as order_number, m.receipt_id, r.number as receipt_number,

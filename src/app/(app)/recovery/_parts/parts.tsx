@@ -10,7 +10,7 @@ import { can } from "@/modules/tenant/rules";
 /** Why this member cannot open the recovery screens, or null. */
 export function recoveryRefusal(session: TenantSession): string | null {
   if (!session.modules.collections) return "Collections is switched off for this company.";
-  return can(session.role, "recovery.read") ? null : "Your role does not include recovery.";
+  return can(session, "recovery.read") ? null : "Your role does not include recovery.";
 }
 
 export function Refused({ title, reason }: { title: string; reason: string }) {
@@ -33,10 +33,10 @@ export function Sections({ session, current }: { session: TenantSession; current
     ["/recovery/ageing", "Aged receivables"],
     ["/recovery/balance", "Balance summary"],
   ];
-  if (can(session.role, "receipt.read")) links.push(["/receipts", "Receipts"], ["/receipts/cheques", "Cheques"]);
+  if (can(session, "receipt.read")) links.push(["/receipts", "Receipts"], ["/receipts/cheques", "Cheques"]);
   // Batch D: refunds and bad debts belong to the whole company.
-  if (session.branchIds === null && can(session.role, "customer_refund.read")) links.push(["/recovery/refunds", "Refunds"]);
-  if (session.branchIds === null && can(session.role, "bad_debt.read")) links.push(["/recovery/write-offs", "Bad debts"]);
+  if (session.branchIds === null && can(session, "customer_refund.read")) links.push(["/recovery/refunds", "Refunds"]);
+  if (session.branchIds === null && can(session, "bad_debt.read")) links.push(["/recovery/write-offs", "Bad debts"]);
   return (
     <nav aria-label="Collections" className="mb-4 flex flex-wrap gap-1">
       {links.map(([href, label]) => (

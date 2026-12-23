@@ -9,7 +9,7 @@ import { chartOrder, type Account, type AccountNode, type AccountType } from "./
 import { accounts, journalLines, journals } from "./schema";
 
 export function requireAccountAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "account.read")) throw new UserError("Only an owner, an accountant or an auditor can see the chart of accounts.");
+  if (!can(ctx, "account.read")) throw new UserError("Only an owner, an accountant or an auditor can see the chart of accounts.");
 }
 
 /** Accounts of the company, inside a transaction the caller already holds. */
@@ -137,7 +137,7 @@ export async function getJournal(ctx: TenantContext, id: string): Promise<Journa
  * document's own page. Null when it posted none, or when the reader does not read the ledger.
  */
 export async function getDocumentJournal(ctx: TenantContext, sourceType: string, sourceId: string): Promise<Journal | null> {
-  if (!can(ctx.role, "account.read") || !isUuid(sourceId)) return null;
+  if (!can(ctx, "account.read") || !isUuid(sourceId)) return null;
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const [found] = await tx.select({ id: journals.id }).from(journals).where(and(eq(journals.tenantId, ctx.tenantId), eq(journals.sourceType, sourceType), eq(journals.sourceId, sourceId)));
     return found ? selectJournal(tx, ctx.tenantId, found.id) : null;

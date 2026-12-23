@@ -15,7 +15,7 @@ import { isDataImportKind, type DataImportKind } from "./rules";
 // Step 49: what has been brought in so far, and whether what came in agrees with the books.
 
 function requireImporter(ctx: TenantContext): void {
-  if (!can(ctx.role, "opening.manage")) throw new UserError("Only an owner or an accountant can import a company's data.");
+  if (!can(ctx, "opening.manage")) throw new UserError("Only an owner or an accountant can import a company's data.");
 }
 
 export type ImportRecord = { id: string; kind: DataImportKind; fileName: string; rows: number; on: string; by: string | null };
@@ -116,7 +116,7 @@ export async function getOpeningCheck(ctx: TenantContext, asAt: string, state: I
   const trialBalance = await getTrialBalance(ctx, { from: yearStart, to: asAt, branchId: null, accountId: null });
   const agreements: Agreement[] = [];
 
-  if (can(ctx.role, "stock.cost.read")) {
+  if (can(ctx, "stock.cost.read")) {
     const stock = await getStockReport(ctx, "valuation", { from: asAt, to: asAt, branchId: null, warehouseId: null, itemId: null }, asAt);
     const records = figure(stock, "Total");
     const books = figure(stock, "Stock account in the books");
@@ -135,7 +135,7 @@ export async function getOpeningCheck(ctx: TenantContext, asAt: string, state: I
   const owed = new Decimal(receivables.records);
   const held = new Decimal(receivables.books);
   agreements.push({ what: "receivables", title: "What customers owe", records: owed, books: held, difference: owed.minus(held), href: "/recovery/ageing" });
-  if (can(ctx.role, "supplier_bill.read")) {
+  if (can(ctx, "supplier_bill.read")) {
     const payables = await getPurchaseReport(ctx, "aged-payables", { from: asAt, to: asAt, branchId: null, supplierId: null });
     const records = figure(payables, "Total");
     const books = figure(payables, "Trade payables less advances to suppliers, in the books");

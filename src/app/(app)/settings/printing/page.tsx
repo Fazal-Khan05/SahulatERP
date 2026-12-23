@@ -23,11 +23,11 @@ export default function PrintingSettingsPage() {
 
 async function Printing() {
   const session = await requireTenant();
-  if (!can(session.role, "settings.read")) {
+  if (!can(session, "settings.read")) {
     return <p className="text-muted-foreground">Only an owner or an auditor can open these settings.</p>;
   }
   const [{ letterhead, settings }, setup, tax] = await Promise.all([getLetterhead(session), getCompanySetup(session), withTenant(session.userId, session.tenantId, (tx) => selectSalesTaxTables(tx, session.tenantId))]);
   // The sample is taxed as the company's own invoices are: at the standard rate in force today, if it charges sales tax.
   const rate = setup?.salesTaxRegistered && tax.standardCategory ? taxRateOn(tax.rates, tax.standardCategory.id, todayIso(new Date())) : null;
-  return <PrintingForm letterhead={letterhead} saved={settings} logoUrl={session.branding.logoUrl} taxRate={rate?.rate.toFixed() ?? null} mayEdit={can(session.role, "branding.update")} />;
+  return <PrintingForm letterhead={letterhead} saved={settings} logoUrl={session.branding.logoUrl} taxRate={rate?.rate.toFixed() ?? null} mayEdit={can(session, "branding.update")} />;
 }

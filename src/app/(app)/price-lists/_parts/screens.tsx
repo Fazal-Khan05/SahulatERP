@@ -14,7 +14,7 @@ import { createPriceListAction, setClassPriceAction, setCustomerPriceAction, set
 /** Why this person may not open the price screens, or null when they may. Prices belong to Sales. */
 function refusal(session: { role: MemberRole; modules: ModuleState }): string | null {
   if (!session.modules.sales) return "Price lists are part of Sales, which is switched off for this company.";
-  return can(session.role, "price.read") ? null : "Your role does not include prices.";
+  return can(session, "price.read") ? null : "Your role does not include prices.";
 }
 
 function Refused({ reason }: { reason: string }) {
@@ -117,7 +117,7 @@ export async function PriceListsScreen() {
             </table>
           )}
         </Card>
-        {can(session.role, "price.manage") ? (
+        {can(session, "price.manage") ? (
           <Card title="Add a price list">
             <ActionForm action={createPriceListAction} submitLabel="Add price list">
               <Field label="Name" name="name" required maxLength={60} hint="Such as Wholesale 2026." />
@@ -137,7 +137,7 @@ export async function PriceListScreen({ params }: { params: Promise<{ id: string
   const today = todayIso(new Date());
   const list = await getPriceList(session, id, today);
   if (!list) notFound();
-  const manager = can(session.role, "price.manage");
+  const manager = can(session, "price.manage");
   return (
     <>
       <PageHead
@@ -178,10 +178,10 @@ export async function PriceListScreen({ params }: { params: Promise<{ id: string
 /** The card on an item's own screen: every special price it has, and the forms to add one. */
 export async function ItemPricesCard({ itemId }: { itemId: string }) {
   const session = await requireTenant();
-  if (!session.modules.sales || !can(session.role, "price.read")) return null;
+  if (!session.modules.sales || !can(session, "price.read")) return null;
   const today = todayIso(new Date());
   const { lists, classes, customers } = await listItemPrices(session, itemId, today);
-  const manager = can(session.role, "price.manage");
+  const manager = can(session, "price.manage");
   return (
     <Card title="Special prices">
       <p className="mb-2 text-sm text-muted-foreground">

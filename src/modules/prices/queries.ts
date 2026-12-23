@@ -11,7 +11,7 @@ import { priceInForce, resolvePrice, type PriceSource } from "./rules";
 import { customerPrices, itemPricesByClass, priceListItems, priceLists } from "./schema";
 
 export function requirePriceAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "price.read")) throw new UserError("Your role does not include prices.");
+  if (!can(ctx, "price.read")) throw new UserError("Your role does not include prices.");
 }
 
 export type PriceListRow = { id: string; name: string; isDefault: boolean; prices: number };

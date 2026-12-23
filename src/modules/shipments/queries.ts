@@ -10,7 +10,7 @@ import { previewSpread, type ChargeBasis, type ChargeClass, type GoodsLine, type
 // checks the books, in the branches they work in.
 
 export function requireShipmentAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "shipment.read")) throw new UserError("Your role does not include shipments.");
+  if (!can(ctx, "shipment.read")) throw new UserError("Your role does not include shipments.");
 }
 
 const d = (value: string | null) => new Decimal(value ?? "0");

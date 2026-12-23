@@ -18,7 +18,7 @@ const choicesOf = (team: TeamMember[]) => team.map((member) => ({ id: member.use
 
 function refusal(session: TenantSession): string | null {
   if (!session.modules.commissions) return "Commissions is switched off for this company.";
-  return can(session.role, "commission.read") ? null : "Your role does not include commission plans.";
+  return can(session, "commission.read") ? null : "Your role does not include commission plans.";
 }
 
 const percent = (value: Plan["rate"]) => `${value.toFixed()}%`;
@@ -47,7 +47,7 @@ export async function CommissionsScreen() {
       </>
     );
   }
-  const owner = can(session.role, "commission.manage");
+  const owner = can(session, "commission.manage");
   const [plans, team] = await Promise.all([listPlans(session), listTeam(session)]);
   const nameOf = (userId: string | null) => (userId === null ? "Everyone else (default)" : (team.find((m) => m.userId === userId)?.label ?? "Someone who has left"));
   const today = todayIso(new Date());
@@ -96,7 +96,7 @@ export async function CommissionsScreen() {
           )}
         </Card>
         <Card title="Who reports to whom">
-          {can(session.role, "sales_team.read") ? (
+          {can(session, "sales_team.read") ? (
             <p className="mb-3 text-sm text-muted-foreground">
               Everyone a sale can be credited to, with or without a login. {owner ? "Add someone, or change a code or a name, on the " : "The whole list is on the "}
               <Link href="/settings/sales-team" className="font-semibold text-primary hover:underline">
@@ -167,7 +167,7 @@ function ManagerForm({ member, team }: { member: TeamMember; team: TeamMember[] 
 
 export async function PlanScreen({ id }: { id: string | null }) {
   const session = await requireTenant();
-  const refused = refusal(session) ?? (can(session.role, "commission.manage") ? null : "Only the owner can set up commission plans.");
+  const refused = refusal(session) ?? (can(session, "commission.manage") ? null : "Only the owner can set up commission plans.");
   const title = id === null ? "New commission plan" : "Commission plan";
   if (refused) {
     return (

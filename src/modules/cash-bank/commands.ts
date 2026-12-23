@@ -18,7 +18,7 @@ import { readBankDetails, readCancel, readExpense, readNewAccount, readTransfer,
 // (drizzle/0038_cash_bank.sql).
 
 export function requireManager(ctx: TenantContext): void {
-  if (!can(ctx.role, "cash_bank.manage")) throw new UserError("Only the owner or an accountant moves or spends the company's money.");
+  if (!can(ctx, "cash_bank.manage")) throw new UserError("Only the owner or an accountant moves or spends the company's money.");
 }
 
 /** What the database's refusals mean, in words; null for one that is not known. */

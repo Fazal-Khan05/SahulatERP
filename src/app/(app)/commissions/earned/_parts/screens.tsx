@@ -27,8 +27,8 @@ const what = (row: Accrual, names: Record<string, string>) => (row.kind === "own
  */
 export async function EarnedScreen({ searchParams }: { searchParams: Promise<{ person?: string | string[]; paid?: string | string[] }> }) {
   const session = await requireTenant();
-  const everyone = can(session.role, "commission_earned.read");
-  const own = can(session.role, "commission_earned.own");
+  const everyone = can(session, "commission_earned.read");
+  const own = can(session, "commission_earned.own");
   if (!session.modules.commissions || (!everyone && !own)) {
     return (
       <>
@@ -43,8 +43,8 @@ export async function EarnedScreen({ searchParams }: { searchParams: Promise<{ p
   // row-level security decides which people come back at all.
   const mine = await getMyPersonId(session);
   const person = everyone ? asked : (asked ?? mine);
-  const approver = can(session.role, "commission.approve");
-  const payer = can(session.role, "commission.pay") && session.branchIds === null;
+  const approver = can(session, "commission.approve");
+  const payer = can(session, "commission.pay") && session.branchIds === null;
   const [earned, payments, accounts] = await Promise.all([getEarned(session, person), listPayments(session), payer && person ? listMoneyAccounts(session) : []]);
   const team = everyone || earned.people.some((p) => p.userId !== mine);
   const chosen = person ? earned.people.find((p) => p.userId === person) : undefined;
@@ -171,7 +171,7 @@ export async function EarnedScreen({ searchParams }: { searchParams: Promise<{ p
                             </td>
                           ) : null}
                           <td className="py-2 pr-4 font-medium whitespace-nowrap">
-                            {row.invoiceNumber && can(session.role, "sales.read") ? (
+                            {row.invoiceNumber && can(session, "sales.read") ? (
                               <Link href={`/sales/${row.invoiceId}`} className="underline-offset-4 hover:underline">
                                 {row.invoiceNumber}
                               </Link>

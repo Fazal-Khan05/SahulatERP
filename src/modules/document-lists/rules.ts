@@ -32,8 +32,8 @@ export function matches(row: { number: string | null; party: string }, term: str
 
 /** The kinds of sales document this role reads, in the order the Sales tabs show them. */
 export function salesKindsFor(ctx: Pick<TenantContext, "role">): SalesKind[] {
-  if (can(ctx.role, "sales.read")) return ["quotation", "order", "delivery", "invoice", "credit_note"];
-  return can(ctx.role, "delivery.read") ? ["order", "delivery"] : [];
+  if (can(ctx, "sales.read")) return ["quotation", "order", "delivery", "invoice", "credit_note"];
+  return can(ctx, "delivery.read") ? ["order", "delivery"] : [];
 }
 
 export type PurchaseKind = "order" | "receipt" | "bill" | "payment" | "return";
@@ -48,6 +48,6 @@ export function purchaseKindsFor(ctx: Pick<TenantContext, "role">): PurchaseKind
     ["payment", "supplier_payment.read"],
     ["return", "supplier_return.read"],
   ];
-  return all.filter(([, permission]) => can(ctx.role, permission)).map(([kind]) => kind);
+  return all.filter(([, permission]) => can(ctx, permission)).map(([kind]) => kind);
 }
 

@@ -13,7 +13,7 @@ import { MAX_SIGNATURES, PICTURE_MAX_BYTES } from "@/modules/letterhead/rules";
 import { openFiscalYear, setPeriodLocked } from "@/modules/numbering/commands";
 import { addTaxCategory, setTaxRate, setWithholdingRate } from "@/modules/tax/commands";
 import { createWarehouse } from "@/modules/warehouses/commands";
-import { changeMember, createBranch, inviteMember, setMemberActive, setModuleEnabled, updateBranding } from "@/modules/tenant/commands";
+import { changeMember, createBranch, inviteMember, setMemberAccess, setMemberActive, setModuleEnabled, updateBranding } from "@/modules/tenant/commands";
 import { LOGO_MAX_BYTES } from "@/modules/tenant/rules";
 
 // The company always comes from the verified session, never from the form.
@@ -35,6 +35,23 @@ export async function createBranchAction(_: FormState, formData: FormData): Prom
   return { ok: true };
 }
 
+/** The area choices of a form: its fields named "area-sales", "area-payroll" and so on. */
+function areaChoicesOf(formData: FormData): Record<string, unknown> {
+  return Object.fromEntries([...formData].filter(([name]) => name.startsWith("area-")).map(([name, value]) => [name.slice("area-".length), value]));
+}
+
+/** Saves what one person may see and do. The person and the role shown come bound to the action. */
+export async function setMemberAccessAction(userId: string, role: string, _: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireTenant();
+  try {
+    await setMemberAccess(session, { userId, role, choices: areaChoicesOf(formData), mayInvite: formData.get("mayInvite") === "on" });
+  } catch (error) {
+    return refusal("change permissions", error);
+  }
+  refresh();
+  return { message: "Saved. It applies from the person's next click." };
+}
+
 export async function inviteMemberAction(_: FormState, formData: FormData): Promise<FormState> {
   const session = await requireTenant();
   try {
@@ -42,6 +59,7 @@ export async function inviteMemberAction(_: FormState, formData: FormData): Prom
       email: formData.get("email"),
       role: formData.get("role"),
       branchIds: formData.get("scope") === "all" ? null : formData.getAll("branchIds"),
+      choices: areaChoicesOf(formData),
     });
   } catch (error) {
     return refusal("invite member", error);

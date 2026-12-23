@@ -34,28 +34,28 @@ describe("roles", () => {
 
   it("lets only an owner create branches, invite members, rename the product and switch modules", () => {
     for (const role of MEMBER_ROLES) {
-      expect(can(role, "branch.create")).toBe(role === "owner");
-      expect(can(role, "member.invite")).toBe(role === "owner");
-      expect(can(role, "branding.update")).toBe(role === "owner");
-      expect(can(role, "module.update")).toBe(role === "owner");
+      expect(can({ role }, "branch.create")).toBe(role === "owner");
+      expect(can({ role }, "member.invite")).toBe(role === "owner");
+      expect(can({ role }, "branding.update")).toBe(role === "owner");
+      expect(can({ role }, "module.update")).toBe(role === "owner");
     }
   });
 
   it("opens settings and the member list to an owner and an auditor, nobody else", () => {
     for (const role of MEMBER_ROLES) {
-      expect(can(role, "settings.read")).toBe(role === "owner" || role === "auditor");
-      expect(can(role, "member.read")).toBe(role === "owner" || role === "auditor");
+      expect(can({ role }, "settings.read")).toBe(role === "owner" || role === "auditor");
+      expect(can({ role }, "member.read")).toBe(role === "owner" || role === "auditor");
     }
   });
 
   it("lets an owner and an auditor read the audit log, nobody else", () => {
     for (const role of MEMBER_ROLES) {
-      expect(can(role, "audit.read")).toBe(role === "owner" || role === "auditor");
+      expect(can({ role }, "audit.read")).toBe(role === "owner" || role === "auditor");
     }
   });
 
   it("opens customers to sales, recovery and the books, and suppliers to the books and the warehouse", () => {
-    const allowed = (permission: Parameters<typeof can>[1]) => MEMBER_ROLES.filter((role) => can(role, permission));
+    const allowed = (permission: Parameters<typeof can>[1]) => MEMBER_ROLES.filter((role) => can({ role }, permission));
     expect(allowed("customer.read")).toEqual(["owner", "accountant", "sales_manager", "salesperson", "recovery_officer", "auditor"]);
     expect(allowed("customer.manage")).toEqual(["owner", "accountant", "sales_manager"]);
     expect(allowed("supplier.read")).toEqual(["owner", "accountant", "warehouse_manager", "auditor"]);
@@ -63,35 +63,35 @@ describe("roles", () => {
   });
 
   it("lets only an owner open a fiscal year, lock a period or add a warehouse; the books can read the periods", () => {
-    const allowed = (permission: Parameters<typeof can>[1]) => MEMBER_ROLES.filter((role) => can(role, permission));
+    const allowed = (permission: Parameters<typeof can>[1]) => MEMBER_ROLES.filter((role) => can({ role }, permission));
     expect(allowed("period.manage")).toEqual(["owner"]);
     expect(allowed("warehouse.create")).toEqual(["owner"]);
     expect(allowed("period.read")).toEqual(["owner", "accountant", "auditor"]);
   });
 
   it("opens prices to whoever sells or keeps the books; an owner, an accountant or a sales manager sets them", () => {
-    const allowed = (permission: Parameters<typeof can>[1]) => MEMBER_ROLES.filter((role) => can(role, permission));
+    const allowed = (permission: Parameters<typeof can>[1]) => MEMBER_ROLES.filter((role) => can({ role }, permission));
     expect(allowed("price.read")).toEqual(["owner", "accountant", "sales_manager", "salesperson", "auditor"]);
     expect(allowed("price.manage")).toEqual(["owner", "accountant", "sales_manager"]);
-    expect(navFor("sales_manager", state()).find((e) => e.label === "Price lists")?.href).toBe("/price-lists");
-    expect(labels(navFor("salesperson", state()))).not.toContain("Price lists");
-    expect(labels(navFor("owner", state({ sales: false, collections: false, commissions: false })))).not.toContain("Price lists");
+    expect(navFor({ role: "sales_manager" }, state()).find((e) => e.label === "Price lists")?.href).toBe("/price-lists");
+    expect(labels(navFor({ role: "salesperson" }, state()))).not.toContain("Price lists");
+    expect(labels(navFor({ role: "owner" }, state({ sales: false, collections: false, commissions: false })))).not.toContain("Price lists");
   });
 
   it("opens items to whoever sells, stores or keeps the books; an owner or an accountant changes them", () => {
-    const allowed = (permission: Parameters<typeof can>[1]) => MEMBER_ROLES.filter((role) => can(role, permission));
+    const allowed = (permission: Parameters<typeof can>[1]) => MEMBER_ROLES.filter((role) => can({ role }, permission));
     expect(allowed("item.read")).toEqual(["owner", "accountant", "sales_manager", "salesperson", "warehouse_manager", "auditor"]);
     expect(allowed("item.manage")).toEqual(["owner", "accountant"]);
     // The list follows Inventory: no Inventory, no Items.
-    expect(navFor("owner", state()).find((e) => e.label === "Items")?.href).toBe("/items");
-    expect(labels(navFor("warehouse_manager", state()))).toContain("Items");
-    expect(labels(navFor("salesperson", state()))).not.toContain("Items");
+    expect(navFor({ role: "owner" }, state()).find((e) => e.label === "Items")?.href).toBe("/items");
+    expect(labels(navFor({ role: "warehouse_manager" }, state()))).toContain("Items");
+    expect(labels(navFor({ role: "salesperson" }, state()))).not.toContain("Items");
   });
 
   it("shows the tax rates to an owner, an accountant and an auditor; only the first two change them", () => {
     for (const role of MEMBER_ROLES) {
-      expect(can(role, "tax.read")).toBe(role === "owner" || role === "accountant" || role === "auditor");
-      expect(can(role, "tax.manage")).toBe(role === "owner" || role === "accountant");
+      expect(can({ role }, "tax.read")).toBe(role === "owner" || role === "accountant" || role === "auditor");
+      expect(can({ role }, "tax.manage")).toBe(role === "owner" || role === "accountant");
     }
   });
 });
@@ -245,7 +245,7 @@ describe("modules", () => {
 describe("navigation", () => {
   it("starts every role's menu with Home and Approvals", () => {
     for (const role of MEMBER_ROLES) {
-      expect(navFor(role, state()).slice(0, 2)).toEqual([
+      expect(navFor({ role }, state()).slice(0, 2)).toEqual([
         { label: "Home", href: "/" },
         { label: "Approvals", href: "/inbox" },
       ]);
@@ -253,7 +253,7 @@ describe("navigation", () => {
   });
 
   it("gives the owner the whole business and Settings", () => {
-    expect(labels(navFor("owner", state()))).toEqual([
+    expect(labels(navFor({ role: "owner" }, state()))).toEqual([
       "Home",
       "Approvals",
       "Sales",
@@ -272,21 +272,21 @@ describe("navigation", () => {
       "Reports",
       "Settings",
     ]);
-    expect(navFor("owner", state()).find((e) => e.label === "Settings")?.href).toBe("/settings");
-    expect(navFor("owner", state()).find((e) => e.label === "Journals")?.href).toBe("/journals");
-    expect(navFor("owner", state()).find((e) => e.label === "Customers")?.href).toBe("/customers");
-    expect(navFor("owner", state()).find((e) => e.label === "Suppliers")?.href).toBe("/suppliers");
+    expect(navFor({ role: "owner" }, state()).find((e) => e.label === "Settings")?.href).toBe("/settings");
+    expect(navFor({ role: "owner" }, state()).find((e) => e.label === "Journals")?.href).toBe("/journals");
+    expect(navFor({ role: "owner" }, state()).find((e) => e.label === "Customers")?.href).toBe("/customers");
+    expect(navFor({ role: "owner" }, state()).find((e) => e.label === "Suppliers")?.href).toBe("/suppliers");
     // The lists follow their modules: no Sales, no Customers; no Purchases, no Suppliers.
-    expect(labels(navFor("owner", state({ sales: false, collections: false, commissions: false })))).not.toContain("Customers");
-    expect(labels(navFor("owner", state({ purchasing: false, imports: false })))).not.toContain("Suppliers");
-    expect(navFor("salesperson", state()).find((e) => e.label === "My customers")?.href).toBe("/customers");
-    expect(labels(navFor("sales_manager", state()))).toContain("Customers");
-    expect(labels(navFor("sales_manager", state()))).not.toContain("Suppliers");
+    expect(labels(navFor({ role: "owner" }, state({ sales: false, collections: false, commissions: false })))).not.toContain("Customers");
+    expect(labels(navFor({ role: "owner" }, state({ purchasing: false, imports: false })))).not.toContain("Suppliers");
+    expect(navFor({ role: "salesperson" }, state()).find((e) => e.label === "My customers")?.href).toBe("/customers");
+    expect(labels(navFor({ role: "sales_manager" }, state()))).toContain("Customers");
+    expect(labels(navFor({ role: "sales_manager" }, state()))).not.toContain("Suppliers");
   });
 
   it("gives each working role its own short menu", () => {
-    expect(labels(navFor("salesperson", state()))).toEqual(["Home", "Approvals", "My customers", "Orders", "My commission"]);
-    expect(labels(navFor("recovery_officer", state()))).toEqual([
+    expect(labels(navFor({ role: "salesperson" }, state()))).toEqual(["Home", "Approvals", "My customers", "Orders", "My commission"]);
+    expect(labels(navFor({ role: "recovery_officer" }, state()))).toEqual([
       "Home",
       "Approvals",
       "Cheques",
@@ -295,7 +295,7 @@ describe("navigation", () => {
       "Receipts",
       "Customer statements",
     ]);
-    expect(labels(navFor("warehouse_manager", state()))).toEqual([
+    expect(labels(navFor({ role: "warehouse_manager" }, state()))).toEqual([
       "Home",
       "Approvals",
       "Receive goods",
@@ -305,7 +305,7 @@ describe("navigation", () => {
       "Items",
       "Inventory count",
     ]);
-    expect(labels(navFor("payroll_administrator", state({ payroll: true })))).toEqual([
+    expect(labels(navFor({ role: "payroll_administrator" }, state({ payroll: true })))).toEqual([
       "Home",
       "Approvals",
       "Employees",
@@ -315,7 +315,7 @@ describe("navigation", () => {
   });
 
   it("gives the accountant the books, the stock, the exchange rates and the tax rates", () => {
-    const menu = navFor("accountant", state());
+    const menu = navFor({ role: "accountant" }, state());
     expect(labels(menu)).toEqual([
       "Home",
       "Approvals",
@@ -344,24 +344,24 @@ describe("navigation", () => {
     expect(menu.find((e) => e.label === "Inventory")?.href).toBe("/stock");
     expect(menu.find((e) => e.label === "Bills and payments")?.href).toBe("/purchases/bills");
     // Without inventory, no Inventory entry.
-    expect(labels(navFor("accountant", state({ inventory: false })))).not.toContain("Inventory");
+    expect(labels(navFor({ role: "accountant" }, state({ inventory: false })))).not.toContain("Inventory");
   });
 
   it("removes a module's entries when the module is off", () => {
-    expect(labels(navFor("owner", state({ commissions: false })))).not.toContain("Commissions");
-    expect(labels(navFor("salesperson", state({ commissions: false })))).toEqual(["Home", "Approvals", "My customers", "Orders"]);
-    expect(labels(navFor("payroll_administrator", state()))).toEqual(["Home", "Approvals"]);
-    expect(labels(navFor("owner", state({ payroll: true })))).toContain("Payroll");
+    expect(labels(navFor({ role: "owner" }, state({ commissions: false })))).not.toContain("Commissions");
+    expect(labels(navFor({ role: "salesperson" }, state({ commissions: false })))).toEqual(["Home", "Approvals", "My customers", "Orders"]);
+    expect(labels(navFor({ role: "payroll_administrator" }, state()))).toEqual(["Home", "Approvals"]);
+    expect(labels(navFor({ role: "owner" }, state({ payroll: true })))).toContain("Payroll");
   });
 
   it("names purchases by whether imports is on", () => {
-    expect(labels(navFor("owner", state({ imports: false })))).toContain("Purchases");
-    expect(labels(navFor("owner", state({ imports: false })))).not.toContain("Purchases and imports");
+    expect(labels(navFor({ role: "owner" }, state({ imports: false })))).toContain("Purchases");
+    expect(labels(navFor({ role: "owner" }, state({ imports: false })))).not.toContain("Purchases and imports");
   });
 
   it("shows Settings only to an owner and an auditor", () => {
     for (const role of MEMBER_ROLES) {
-      expect(labels(navFor(role, state())).includes("Settings")).toBe(role === "owner" || role === "auditor");
+      expect(labels(navFor({ role }, state())).includes("Settings")).toBe(role === "owner" || role === "auditor");
     }
   });
 });
@@ -412,6 +412,6 @@ describe("memberChangeSchema", () => {
     expect(memberChangeSchema.safeParse({ userId: "nobody", role: "auditor", branchIds: null }).success).toBe(false);
   });
   it("is the owner's alone", () => {
-    expect(MEMBER_ROLES.filter((role) => can(role, "member.manage"))).toEqual(["owner"]);
+    expect(MEMBER_ROLES.filter((role) => can({ role }, "member.manage"))).toEqual(["owner"]);
   });
 });

@@ -230,7 +230,7 @@ export async function ReconcileScreen({
       : undefined;
   const page = await getReconciliationPage(session, accountId, on);
   if (!page) notFound();
-  const keep = can(session.role, "cash_bank.manage");
+  const keep = can(session, "cash_bank.manage");
   const r = page.reconciliation;
   return (
     <>

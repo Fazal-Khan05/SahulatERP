@@ -10,7 +10,7 @@ import { ageOpenItems, type OpeningKind, type OpeningStatus, type PartyKind } fr
 import { openingBalances, openingEntries } from "./schema";
 
 export function requireOpeningAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "opening.read")) throw new UserError("Only an owner, an accountant or an auditor can see the opening balances.");
+  if (!can(ctx, "opening.read")) throw new UserError("Only an owner, an accountant or an auditor can see the opening balances.");
 }
 
 export type OpeningLine = {

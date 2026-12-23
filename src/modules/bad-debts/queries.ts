@@ -14,7 +14,7 @@ import type { WriteOffTarget } from "./rules";
 const exact = (value: string | null) => new Decimal(value ?? "0");
 
 export function requireWriteOffReader(ctx: TenantContext): void {
-  if (!can(ctx.role, "bad_debt.read")) throw new UserError("Your role does not include bad debts.");
+  if (!can(ctx, "bad_debt.read")) throw new UserError("Your role does not include bad debts.");
   if (ctx.branchIds !== null) throw new UserError("Bad debts are kept by someone who works in every branch.");
 }
 
@@ -64,8 +64,8 @@ export async function getWriteOff(ctx: TenantContext, id: string): Promise<Write
       from public.bad_debt_write_offs w join public.customers c on c.tenant_id = w.tenant_id and c.id = w.customer_id
       where w.tenant_id = ${ctx.tenantId} and w.id = ${id}`);
     if (!row) return null;
-    const lines = await tx.execute<{ number: string | null; amount: string; tax_part: string }>(sql`
-      select coalesce(d.number, b.document_number) as number, l.amount::text, l.tax_part::text
+    const lines = await tx.execute<{ number: string | null; on_invoice: boolean; amount: string; tax_part: string }>(sql`
+      select coalesce(d.number, b.document_number) as number, l.invoice_id is not null as on_invoice, l.amount::text, l.tax_part::text
       from public.bad_debt_write_off_lines l
       left join public.sales_documents d on d.tenant_id = l.tenant_id and d.id = l.invoice_id
       left join public.opening_balances b on b.tenant_id = l.tenant_id and b.id = l.opening_balance_id
@@ -74,9 +74,10 @@ export async function getWriteOff(ctx: TenantContext, id: string): Promise<Write
       ...toRow(row),
       cancelReason: row.cancel_reason,
       cancelDate: row.cancel_date,
-      lines: lines.map((l) => ({ number: l.number ?? "Opening balance", amount: exact(l.amount), taxPart: exact(l.tax_part) })),
-      journal: await journalLines(tx, ctx.tenantId, [row.journal_id]),
-      reversal: await journalLines(tx, ctx.tenantId, [row.reversal_journal_id]),
+      // An invoice has no number for someone who may not see sales.
+      lines: lines.map((l) => ({ number: l.number ?? (l.on_invoice ? "An invoice" : "Opening balance"), amount: exact(l.amount), taxPart: exact(l.tax_part) })),
+      journal: await journalLines(tx, ctx, [row.journal_id]),
+      reversal: await journalLines(tx, ctx, [row.reversal_journal_id]),
     };
   });
 }

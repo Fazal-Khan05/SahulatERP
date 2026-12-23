@@ -277,7 +277,7 @@ export const SALARY_TAX_WORDS = "Income tax deducted from salaries (section 149)
  * still to be paid over at the end of the period is set beside the withholding payable accounts
  * in the books; they must agree.
  */
-export function withholdingRegisterTable(entries: readonly WithheldEntry[], position: WithheldPosition | null, filter: PurchaseFilter, salaries: readonly SalaryTaxLine[] = []): ReportTable {
+export function withholdingRegisterTable(entries: readonly WithheldEntry[], position: WithheldPosition | null, filter: PurchaseFilter, salaries: readonly SalaryTaxLine[] = [], notShown: string | null = null): ReportTable {
   const rows: ReportRow[] = [];
   const blank = (label: string, amount: Decimal, kind: ReportRow["kind"]): ReportRow => ({ kind, depth: 0, cells: ["", label, null, null, null, null, null, null, null, amount, null, null] });
   for (const kind of KINDS) {
@@ -319,9 +319,10 @@ export function withholdingRegisterTable(entries: readonly WithheldEntry[], posi
     rows.push(blank("Withholding payable accounts in the books", books, "total"));
     rows.push(blank("Difference", unpaid.minus(books), "total"));
     if (!unpaid.eq(books)) notes.push("What is still to be paid over and the withholding payable accounts in the books do not agree. An entry made to those accounts by hand would do this; please report it.");
-  } else {
+  } else if (notShown === null) {
     notes.push("Shown for one branch or one supplier: challans are for the whole company, so what is still to be paid over is not set beside the books here.");
   }
+  if (notShown !== null) notes.push(notShown);
   return {
     title: PURCHASE_REPORTS["withholding-register"].title,
     period: period(filter),

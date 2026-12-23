@@ -41,13 +41,13 @@ export async function selectSalesTeam(tx: Tx): Promise<SalesPerson[]> {
 
 /** The team for a sales screen. */
 export async function listSalesPeople(ctx: TenantContext): Promise<SalesPerson[]> {
-  if (!can(ctx.role, "sales.read")) throw new UserError("Your role does not include sales documents.");
+  if (!can(ctx, "sales.read")) throw new UserError("Your role does not include sales documents.");
   return withTenant(ctx.userId, ctx.tenantId, (tx) => selectSalesTeam(tx));
 }
 
 /** The team for its own page. */
 export async function listSalesTeam(ctx: TenantContext): Promise<SalesPerson[]> {
-  if (!can(ctx.role, "sales_team.read")) throw new UserError("Your role does not include the sales team.");
+  if (!can(ctx, "sales_team.read")) throw new UserError("Your role does not include the sales team.");
   return withTenant(ctx.userId, ctx.tenantId, (tx) => selectSalesTeam(tx));
 }
 

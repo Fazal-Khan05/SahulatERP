@@ -147,7 +147,7 @@ async function TaxReturnView({ searchParams }: Pick<PageProps<"/tax-return">, "s
       </Card>
 
       <Card title="Province of supply">
-        {can(session.role, "tax_return.settings") ? (
+        {can(session, "tax_return.settings") ? (
           <ActionForm action={setProvinceAction} submitLabel="Save" compact>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="province">The province the company supplies from</Label>

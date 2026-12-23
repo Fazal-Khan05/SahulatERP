@@ -24,7 +24,7 @@ export default function AccountPage({ params }: PageProps<"/settings/accounts/[i
 
 async function AccountDetail({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "account.read")) {
+  if (!can(session, "account.read")) {
     return <p className="text-muted-foreground">Only an owner, an accountant or an auditor can see the chart of accounts.</p>;
   }
   const { id } = await params;
@@ -32,7 +32,7 @@ async function AccountDetail({ params }: { params: Promise<{ id: string }> }) {
   if (!account) notFound();
   const parent = account.parentId ? await getAccount(session, account.parentId) : null;
   const locked = lockedReason(account);
-  const manager = can(session.role, "account.manage") && locked === null;
+  const manager = can(session, "account.manage") && locked === null;
   const archived = account.archivedAt !== null;
 
   return (

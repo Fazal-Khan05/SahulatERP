@@ -31,19 +31,19 @@ function Pill({ children }: { children: React.ReactNode }) {
 
 async function Accounts() {
   const session = await requireTenant();
-  if (!can(session.role, "account.read")) {
+  if (!can(session, "account.read")) {
     return <p className="text-muted-foreground">Only an owner, an accountant or an auditor can see the chart of accounts.</p>;
   }
   const [all, setup] = await Promise.all([listAccounts(session), getCompanySetup(session)]);
   // A company not registered for sales tax sees no tax anywhere, its chart included.
   const chart = visibleAccounts(all, setup?.salesTaxRegistered ?? true);
-  const manager = can(session.role, "account.manage");
+  const manager = can(session, "account.manage");
 
   if (chart.length === 0) {
     return (
       <Card title="Chart of accounts" className="max-w-xl">
         <Empty>This company has no accounts yet.</Empty>
-        {!can(session.role, "account.seed") ? (
+        {!can(session, "account.seed") ? (
           <p className="text-sm text-muted-foreground">The owner creates the chart of accounts.</p>
         ) : setup ? (
           <ActionForm action={seedAccountsAction} submitLabel="Create the chart of accounts" />

@@ -10,7 +10,7 @@ import { commissionPlanRates, commissionPlanTiers, commissionPlans, salesHierarc
 // checks it again, refuses overlapping dates and circles, and every command writes an audit row.
 
 function requireOwner(ctx: TenantContext): void {
-  if (!can(ctx.role, "commission.manage")) throw new UserError("Only the owner can set up commission plans.");
+  if (!can(ctx, "commission.manage")) throw new UserError("Only the owner can set up commission plans.");
 }
 
 /** Turns the database's refusals into words. */

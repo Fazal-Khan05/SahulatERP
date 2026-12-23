@@ -25,7 +25,7 @@ export default function PrintAgeingPage() {
 
 async function PrintAgeing() {
   const session = await requireTenant();
-  if (!session.modules.collections || !can(session.role, "recovery.read")) notFound();
+  if (!session.modules.collections || !can(session, "recovery.read")) notFound();
   const today = todayIso(new Date());
   const table = ageingTable(await listCustomerAgeing(session, today), today, await getReceivablesInBooks(session));
   return (

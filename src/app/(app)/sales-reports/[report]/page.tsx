@@ -32,7 +32,7 @@ async function SalesReport({ params, searchParams }: { params: Promise<{ report:
   const [{ report }, raw] = await Promise.all([params, searchParams]);
   if (!isSalesReportKey(report)) notFound();
   const about = SALES_REPORTS[report];
-  const refused = !session.modules.sales ? "Sales is switched off for this company." : !can(session.role, SALES_REPORT_PERMISSION) ? "Only an owner, an accountant, an auditor or the sales manager can see the sales reports." : null;
+  const refused = !session.modules.sales ? "Sales is switched off for this company." : !can(session, SALES_REPORT_PERMISSION) ? "Only an owner, an accountant, an auditor or the sales manager can see the sales reports." : null;
   if (refused) {
     return (
       <>

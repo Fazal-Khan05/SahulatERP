@@ -17,7 +17,7 @@ export async function GET(_: Request, { params }: RouteContext<"/print/payslip/[
   const { id } = await params;
   const user = await getSessionUser();
   const session = user ? await getTenantSession() : null;
-  if (!session || !session.modules.payroll || !can(session.role, "payroll.read")) return notFound();
+  if (!session || !session.modules.payroll || !can(session, "payroll.read")) return notFound();
   try {
     const [found, { letterhead, pictures }] = await Promise.all([getPayslip(session, id), getPdfLetterhead(session)]);
     if (!found) return notFound();

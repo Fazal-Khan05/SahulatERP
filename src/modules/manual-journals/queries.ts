@@ -13,7 +13,7 @@ import type { ManualJournalStatus } from "./rules";
 import { manualJournalLines, manualJournals } from "./schema";
 
 export function requireJournalAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "journal.read")) throw new UserError("Only an owner, an accountant or an auditor can see journals.");
+  if (!can(ctx, "journal.read")) throw new UserError("Only an owner, an accountant or an auditor can see journals.");
 }
 
 export type ManualJournalLine = { lineNo: number; accountId: string; accountCode: string; accountName: string; description: string | null; debit: Decimal; credit: Decimal };

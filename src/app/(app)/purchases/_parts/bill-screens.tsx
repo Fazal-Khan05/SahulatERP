@@ -30,18 +30,18 @@ const price = (value: Decimal) => (value.decimalPlaces() <= 2 ? formatAmount(val
 
 export async function BillsScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_bill.read") || !session.modules.purchasing) return <Refused title="Supplier bills">{NO_BILLS}</Refused>;
+  if (!can(session, "supplier_bill.read") || !session.modules.purchasing) return <Refused title="Supplier bills">{NO_BILLS}</Refused>;
   const { rows, more } = await listBills(session);
   return (
     <>
       <PageHead title="Supplier bills" sub="What suppliers have billed, for goods received or for services. A posted bill is what is owed to the supplier." />
       <Sections session={session} current="/purchases/bills" />
-      {can(session.role, "supplier_bill.manage") ? (
+      {can(session, "supplier_bill.manage") ? (
         <p className="mb-4 flex flex-wrap gap-2">
           <Link href="/purchases/bills/new" className={buttonVariants()}>
             New supplier bill
           </Link>
-          <MarketPurchaseButton role={session.role} />
+          <MarketPurchaseButton who={session} />
         </p>
       ) : null}
       <Card className="max-w-5xl">
@@ -123,7 +123,7 @@ function goodsRows(toBill: readonly ReceiptLineToBill[], onDraft: readonly BillL
 
 export async function NewBillScreen({ searchParams }: { searchParams: Promise<{ supplier?: string | string[]; branch?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_bill.manage") || !session.modules.purchasing) return <Refused title="New supplier bill">Only an owner or an accountant can write supplier bills.</Refused>;
+  if (!can(session, "supplier_bill.manage") || !session.modules.purchasing) return <Refused title="New supplier bill">Only an owner or an accountant can write supplier bills.</Refused>;
   const query = await searchParams;
   const today = todayIso(new Date());
   const choices = await getBillChoices(session, today);
@@ -226,7 +226,7 @@ const withheldRows = (entries: readonly Pick<Withheld, "kind" | "label" | "base"
 
 export async function BillScreen({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ refused?: string | string[]; saved?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_bill.read") || !session.modules.purchasing) return <Refused title="Supplier bill">{NO_BILLS}</Refused>;
+  if (!can(session, "supplier_bill.read") || !session.modules.purchasing) return <Refused title="Supplier bill">{NO_BILLS}</Refused>;
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const bill = await getBill(session, id);
   if (!bill) notFound();
@@ -239,7 +239,7 @@ export async function BillScreen({ params, searchParams }: { params: Promise<{ i
     ["Bill total", formatAmount(bill.total)],
   ];
 
-  if (bill.status === "draft" && can(session.role, "supplier_bill.manage")) {
+  if (bill.status === "draft" && can(session, "supplier_bill.manage")) {
     const choices = await getBillChoices(session, bill.date);
     const supplier = choices.suppliers.find((row) => row.id === bill.supplierId);
     const taxAllowed = choices.salesTaxRegistered && (supplier?.registered ?? false);
@@ -318,7 +318,7 @@ export async function BillScreen({ params, searchParams }: { params: Promise<{ i
               <Pill label={BILL_STATUS_LABELS[bill.status]} strong={bill.status === "posted"} testId="document-status" />
               {bill.status === "posted" ? <span className="text-muted-foreground"> A posted bill is never changed.</span> : null}
             </dd>
-            {bill.journalId && can(session.role, "journal.read") ? (
+            {bill.journalId && can(session, "journal.read") ? (
               <>
                 <dt className="text-muted-foreground">In the books</dt>
                 <dd>
@@ -395,7 +395,7 @@ export async function BillScreen({ params, searchParams }: { params: Promise<{ i
 
 export async function WithholdingScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_bill.read") || !session.modules.purchasing) return <Refused title="Withholding tax">{NO_BILLS}</Refused>;
+  if (!can(session, "supplier_bill.read") || !session.modules.purchasing) return <Refused title="Withholding tax">{NO_BILLS}</Refused>;
   const { withholdingOn } = await getPurchaseSettings(session);
   return (
     <>
@@ -409,7 +409,7 @@ export async function WithholdingScreen() {
           The law makes some buyers withholding agents: companies, and other businesses above a size. If you are not sure whether yours is one, ask your tax adviser before switching this on. The rates are read from the tax tables under Settings, Tax rates; none is ever typed on a
           bill.
         </p>
-        {can(session.role, "supplier_bill.manage") ? (
+        {can(session, "supplier_bill.manage") ? (
           <ActionForm action={setWithholdingAction.bind(null, !withholdingOn)} submitLabel={withholdingOn ? "Stop withholding tax" : "Start withholding tax"} compact />
         ) : null}
       </Card>

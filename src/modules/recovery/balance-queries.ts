@@ -35,7 +35,7 @@ const d = (value: string | null | undefined) => new Decimal(value ?? "0");
 const SCREEN_ROWS = 1000;
 
 /** The sales team is told to whoever reads sales: a recovery officer does not, and sees no salesperson. */
-export const seesSalesPeople = (ctx: TenantContext): boolean => can(ctx.role, "sales.read");
+export const seesSalesPeople = (ctx: TenantContext): boolean => can(ctx, "sales.read");
 
 /** What a member may ask for: a branch that is not theirs, and a salesperson for one who does not see the sales team, are dropped. */
 export function allowedFilter(ctx: TenantContext, filter: BalanceFilter): BalanceFilter {
@@ -212,7 +212,7 @@ export async function getBalanceSummary(ctx: TenantContext, asked: BalanceFilter
       balances: chosen !== null || filter.view === "change" ? NOTHING : balances,
       changes: filter.view === "change" ? askChanges(filter, only) : NOTHING,
       due: filter.view === "due" ? askDue(filter, only) : NOTHING,
-      books: can(ctx.role, "report.read") && !ofBranch && !picked ? askBooks(ctx, on) : NOTHING,
+      books: can(ctx, "report.read") && !ofBranch && !picked ? askBooks(ctx, on) : NOTHING,
     });
     const rows = chosen ?? balancesOf(read.balances, team);
     const told = {

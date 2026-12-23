@@ -23,7 +23,7 @@ import { readDirectInvoice, type DirectInvoiceOutcome, type RawDirectInvoice } f
 //     short, with the quick market purchase link, and posts it once the goods are in.
 
 export function requireInvoiceNow(ctx: TenantContext): void {
-  if (!can(ctx.role, "sales.manage")) throw new UserError("Your role cannot write sales documents.");
+  if (!can(ctx, "sales.manage")) throw new UserError("Your role cannot write sales documents.");
 }
 
 function refusal(error: unknown, date: string): unknown {

@@ -53,8 +53,8 @@ export type ImportAsk = {
 const SAMPLE_ROWS = 8;
 
 function requireImporter(ctx: TenantContext, kind: DataImportKind): void {
-  if (!can(ctx.role, "opening.manage")) throw new UserError("Only an owner or an accountant can import a company's data.");
-  if (!can(ctx.role, IMPORT_KINDS[kind].permission)) throw new UserError(`Your role cannot import ${IMPORT_KINDS[kind].many}.`);
+  if (!can(ctx, "opening.manage")) throw new UserError("Only an owner or an accountant can import a company's data.");
+  if (!can(ctx, IMPORT_KINDS[kind].permission)) throw new UserError(`Your role cannot import ${IMPORT_KINDS[kind].many}.`);
 }
 
 async function rowsOf(file: ImportFile): Promise<string[][]> {

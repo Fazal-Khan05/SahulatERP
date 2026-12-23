@@ -14,7 +14,7 @@ const plain = (status: number, message: string) => new Response(message, { statu
 export async function GET(request: NextRequest) {
   const user = await getSessionUser();
   const session = user ? await getTenantSession() : null;
-  if (!session || !session.modules.collections || !can(session.role, "recovery.read")) return plain(404, "Not found");
+  if (!session || !session.modules.collections || !can(session, "recovery.read")) return plain(404, "Not found");
   const format = request.nextUrl.searchParams.get("format");
   if (format !== "csv" && format !== "xlsx") return plain(404, "Not found");
   try {

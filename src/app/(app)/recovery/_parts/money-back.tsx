@@ -28,11 +28,11 @@ const TITLE = { refund: "Refunds to customers", writeOff: "Bad debts written off
 /** Why this member cannot open the refund or write-off screens, or null. */
 function refusal(session: TenantSession, kind: Kind): string | null {
   if (!session.modules.collections) return "Collections is switched off for this company.";
-  if (!can(session.role, `${PERMISSION[kind]}.read`)) return `Your role does not include ${kind === "refund" ? "refunds to customers" : "bad debts"}.`;
+  if (!can(session, `${PERMISSION[kind]}.read`)) return `Your role does not include ${kind === "refund" ? "refunds to customers" : "bad debts"}.`;
   if (session.branchIds !== null) return "These are kept by someone who works in every branch.";
   return null;
 }
-const manages = (session: TenantSession, kind: Kind) => can(session.role, `${PERMISSION[kind]}.manage`) && session.branchIds === null;
+const manages = (session: TenantSession, kind: Kind) => can(session, `${PERMISSION[kind]}.manage`) && session.branchIds === null;
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 function Status({ status, undone }: { status: "posted" | "cancelled"; undone?: boolean }) {

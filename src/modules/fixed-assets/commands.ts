@@ -13,7 +13,7 @@ import { readAsset, readCategory, readDisposal, type RawAsset, type RawCategory,
 // (drizzle/0053_period_close_fixed_assets.sql).
 
 function requireManager(ctx: TenantContext): void {
-  if (!can(ctx.role, "fixed_asset.manage")) throw new UserError("Only an owner or an accountant keeps the fixed assets.");
+  if (!can(ctx, "fixed_asset.manage")) throw new UserError("Only an owner or an accountant keeps the fixed assets.");
   if (ctx.branchIds !== null) throw new UserError("The fixed assets are kept by someone who works in every branch.");
 }
 

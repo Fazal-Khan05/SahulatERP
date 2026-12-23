@@ -3,7 +3,7 @@ import Decimal from "decimal.js";
 import { sql } from "drizzle-orm";
 import { isUuid, withTenant } from "@/db";
 import { requireCashBank, type JournalLine } from "@/modules/cash-bank/queries";
-import type { TenantContext } from "@/modules/tenant/rules";
+import { can, type TenantContext } from "@/modules/tenant/rules";
 import { otherSideAllowed, type AccountFacts, type Direction } from "./rules";
 
 // Money in and money out (batch A): the lists, one entry with its journal, and the accounts the
@@ -32,7 +32,8 @@ export async function listMoneyInOut(ctx: TenantContext, direction: Direction): 
 export type MoneyInOutDetail = MoneyInOutRow & { direction: Direction; reference: string | null; memo: string | null; cancelReason: string | null; journal: JournalLine[]; reversal: JournalLine[] };
 
 async function linesOf(ctx: TenantContext, journalId: string | null): Promise<JournalLine[]> {
-  if (!journalId) return [];
+  // A journal is shown whole or not at all: without Accounts and reports the database gives only some of its lines.
+  if (!journalId || !can(ctx, "journal.read")) return [];
   const rows = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx.execute<{ account: string; debit: string; credit: string; description: string | null }>(sql`
       select a.code || ' ' || a.name as account, l.debit::text, l.credit::text, l.description

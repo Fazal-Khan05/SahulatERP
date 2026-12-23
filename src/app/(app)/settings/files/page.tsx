@@ -30,7 +30,7 @@ export default function FilesPage() {
 
 async function Files() {
   const session = await requireTenant();
-  if (!can(session.role, "file.read")) {
+  if (!can(session, "file.read")) {
     return <p className="text-muted-foreground">Only an owner or an auditor can see the files.</p>;
   }
   const files = await listFiles(session);
@@ -76,7 +76,7 @@ async function Files() {
           </div>
         )}
       </Card>
-      {can(session.role, "file.upload") ? (
+      {can(session, "file.upload") ? (
         <Card title="Add a file" className="max-w-xl">
           <ActionForm action={uploadFileAction} submitLabel="Add file" maxUploadBytes={FILE_MAX_BYTES}>
             <div className="flex flex-col gap-1.5">

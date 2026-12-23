@@ -13,7 +13,7 @@ import { readStatementFile } from "./statement-file";
 // reads the bank's file and finds what matches.
 
 function requireReconciler(ctx: TenantContext): void {
-  if (!can(ctx.role, "cash_bank.manage")) throw new UserError("A bank account is reconciled by the owner or an accountant.");
+  if (!can(ctx, "cash_bank.manage")) throw new UserError("A bank account is reconciled by the owner or an accountant.");
   if (ctx.branchIds !== null) throw new UserError("A bank account is reconciled by someone who works across the whole company.");
 }
 

@@ -77,13 +77,13 @@ const plain = (value: { toFixed(n: number): string }) => value.toFixed(AMOUNT_SC
 
 export async function ReceiptsScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "receipt.read") || !session.modules.collections) return <Refused title="Receipts" />;
+  if (!can(session, "receipt.read") || !session.modules.collections) return <Refused title="Receipts" />;
   const { rows, more } = await listReceipts(session);
   return (
     <>
       <PageHead title="Receipts" sub="Money received from customers: in cash, into the bank, or by cheque." />
       <Sections current="/receipts" />
-      {can(session.role, "receipt.manage") ? (
+      {can(session, "receipt.manage") ? (
         <p className="mb-4">
           <Link href="/receipts/new" className={buttonVariants()}>
             New receipt
@@ -140,7 +140,7 @@ export async function ReceiptsScreen() {
 
 export async function ChequesScreen({ searchParams }: { searchParams: Promise<{ all?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "receipt.read") || !session.modules.collections) return <Refused title="Cheques" />;
+  if (!can(session, "receipt.read") || !session.modules.collections) return <Refused title="Cheques" />;
   const all = typeof (await searchParams).all === "string";
   const { rows, more, inHand, deposited } = await listCheques(session, all);
   const today = todayIso(new Date());
@@ -239,7 +239,7 @@ const openRows = (items: readonly OpenItem[], today: string): OpenRow[] =>
 
 export async function NewReceiptScreen({ searchParams }: { searchParams: Promise<{ customer?: string | string[]; q?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "receipt.manage") || !session.modules.collections) {
+  if (!can(session, "receipt.manage") || !session.modules.collections) {
     return (
       <>
         <PageHead title="New receipt" />
@@ -344,11 +344,11 @@ function PaidTable({ receipt }: { receipt: Receipt }) {
 
 export async function ReceiptScreen({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ refused?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "receipt.read") || !session.modules.collections) return <Refused title="Receipt" />;
+  if (!can(session, "receipt.read") || !session.modules.collections) return <Refused title="Receipt" />;
   const [{ id }, { refused }] = await Promise.all([params, searchParams]);
   const receipt = await getReceipt(session, id);
   if (!receipt) notFound();
-  const manager = can(session.role, "receipt.manage");
+  const manager = can(session, "receipt.manage");
   const loadedAt = receipt.updatedAt.toISOString();
   const today = todayIso(new Date());
   const latest = (...days: (string | null)[]) => days.reduce<string>((max, day) => (day !== null && day > max ? day : max), today);

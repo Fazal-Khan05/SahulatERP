@@ -6,6 +6,7 @@ import { UserError } from "@/lib/errors";
 import { SUPPLIER_TYPE_LABELS } from "@/modules/parties/rules";
 import { getGrni } from "@/modules/purchasing/queries";
 import type { ReportTable } from "@/modules/reports/rules";
+import { taxNotShown } from "@/modules/tax-paid-over/rules";
 import type { WithholdingKind } from "@/modules/tax/rules";
 import { can, type TenantContext } from "@/modules/tenant/rules";
 import {
@@ -33,7 +34,7 @@ const d = (value: string | null | undefined) => new Decimal(value ?? "0");
 
 /** Refuses a member who may not read this report. */
 export function requirePurchaseReport(ctx: TenantContext, report: PurchaseReportKey): void {
-  if (!can(ctx.role, PURCHASE_REPORTS[report].permission)) throw new UserError("Only an owner, an accountant or an auditor can see what is owed to suppliers.");
+  if (!can(ctx, PURCHASE_REPORTS[report].permission)) throw new UserError("Only an owner, an accountant or an auditor can see what is owed to suppliers.");
 }
 
 async function agedPayables(tx: Tx, ctx: TenantContext, filter: PurchaseFilter): Promise<ReportTable> {
@@ -263,13 +264,16 @@ async function selectWithheldPosition(tx: Tx, ctx: TenantContext, on: string): P
 
 async function withholdingRegister(tx: Tx, ctx: TenantContext, filter: PurchaseFilter): Promise<ReportTable> {
   const whole = filter.branchId === null && filter.supplierId === null && ctx.branchIds === null;
+  // Without cash and bank, payroll or the accounts there is a part missing, and nothing to set beside the books.
+  const notShown = taxNotShown(ctx);
+  const complete = whole && notShown === null && can(ctx, "journal.read");
   // Payroll belongs to the whole company: salary tax is shown, and set beside the books, only when nothing narrows the report.
   const [entries, position, salaries] = await Promise.all([
     selectWithheld(tx, ctx, filter),
-    whole ? selectWithheldPosition(tx, ctx, filter.to) : Promise.resolve(null),
+    complete ? selectWithheldPosition(tx, ctx, filter.to) : Promise.resolve(null),
     whole ? selectSalaryTax(tx, ctx, filter) : Promise.resolve([]),
   ]);
-  return withholdingRegisterTable(entries, position, filter, salaries);
+  return withholdingRegisterTable(entries, position, filter, salaries, whole && !complete ? (notShown ?? "Set beside the books only for someone who has Accounts and reports.") : null);
 }
 
 /** Purchases by supplier: posted bills in the period less goods sent back that a bill had taken, before tax. */
@@ -368,7 +372,7 @@ export async function getPurchaseReport(ctx: TenantContext, report: PurchaseRepo
 
 /** The suppliers a report can be narrowed to. */
 export async function listPurchaseReportChoices(ctx: TenantContext): Promise<{ suppliers: { id: string; label: string }[] }> {
-  if (!can(ctx.role, "supplier_bill.read")) return { suppliers: [] };
+  if (!can(ctx, "supplier_bill.read")) return { suppliers: [] };
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const suppliers = await tx.execute<{ id: string; name: string; code: string | null }>(sql`select id, name, code from public.suppliers where tenant_id = ${ctx.tenantId} order by lower(name) limit 2000`);
     return { suppliers: suppliers.map((row) => ({ id: row.id, label: row.code ? `${row.name} (${row.code})` : row.name })) };

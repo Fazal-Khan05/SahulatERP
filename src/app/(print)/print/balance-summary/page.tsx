@@ -25,7 +25,7 @@ export default function PrintBalancePage({ searchParams }: PageProps<"/print/bal
 
 async function PrintBalance({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
-  if (!session.modules.collections || !can(session.role, "recovery.read")) notFound();
+  if (!session.modules.collections || !can(session, "recovery.read")) notFound();
   const filter = allowedFilter(session, readBalanceFilter(await searchParams, todayIso(new Date())));
   const summary = await getBalanceSummary(session, filter, { whole: true });
   const { table } = summary.detail ?? summary.main;

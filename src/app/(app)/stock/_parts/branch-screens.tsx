@@ -59,7 +59,7 @@ export async function BranchTransfersCard({ session }: { session: TenantSession 
   return (
     <Card title="Between branches" className="mt-5 max-w-4xl">
       <p className="mb-3 text-sm text-muted-foreground">Goods sent to another branch are on the way until that branch receives them. Each branch&apos;s books show its own stock.</p>
-      {can(session.role, "stock_transfer.manage") && branches.size >= 2 ? (
+      {can(session, "stock_transfer.manage") && branches.size >= 2 ? (
         <p className="mb-4">
           <Link href="/stock/transfers/branches/new" className={buttonVariants({ variant: "outline" })}>
             Send to another branch
@@ -110,7 +110,7 @@ export async function BranchTransfersCard({ session }: { session: TenantSession 
 
 export async function NewBranchTransferScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "stock_transfer.manage") || !session.modules.inventory) {
+  if (!can(session, "stock_transfer.manage") || !session.modules.inventory) {
     return <Refused title="Send to another branch">Only an owner, an accountant or the warehouse can send stock.</Refused>;
   }
   const [own, places, items] = await Promise.all([listWarehouses(session), listPlaces(session), listItemChoices(session)]);
@@ -147,7 +147,7 @@ export async function NewBranchTransferScreen() {
 
 export async function BranchTransferScreen({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "stock_transfer.read") || !session.modules.inventory) {
+  if (!can(session, "stock_transfer.read") || !session.modules.inventory) {
     return <Refused title="Inventory transfer">Your role does not include inventory transfers.</Refused>;
   }
   const { id } = await params;

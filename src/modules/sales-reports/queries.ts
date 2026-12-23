@@ -16,7 +16,7 @@ const d = (value: string | null | undefined) => new Decimal(value ?? "0");
 
 /** Refuses a member who may not read the sales analysis. */
 export function requireSalesReport(ctx: TenantContext): void {
-  if (!can(ctx.role, SALES_REPORT_PERMISSION)) throw new UserError("Only an owner, an accountant, an auditor or the sales manager can see the sales reports.");
+  if (!can(ctx, SALES_REPORT_PERMISSION)) throw new UserError("Only an owner, an accountant, an auditor or the sales manager can see the sales reports.");
 }
 
 /**
@@ -90,7 +90,7 @@ async function grouped(tx: Tx, ctx: TenantContext, filter: SalesFilter, group: S
 
 /** The Sales account in the books for the period (credits less debits), for the branch; null for a reader who cannot read the books. */
 async function booksSales(tx: Tx, ctx: TenantContext, filter: SalesFilter): Promise<Decimal | null> {
-  if (!can(ctx.role, "report.read")) return null;
+  if (!can(ctx, "report.read")) return null;
   const [row] = await tx.execute<{ net: string }>(sql`
     select coalesce(sum(jl.credit - jl.debit), 0)::text as net
     from public.journal_lines jl
@@ -123,7 +123,7 @@ async function register(tx: Tx, ctx: TenantContext, filter: SalesFilter): Promis
 export async function getSalesReport(ctx: TenantContext, report: SalesReportKey, filter: SalesFilter): Promise<ReportTable> {
   requireSalesReport(ctx);
   const group = SALES_REPORTS[report].group;
-  const withCost = can(ctx.role, "stock.cost.read");
+  const withCost = can(ctx, "stock.cost.read");
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     if (group === null) {
       const [rows, books] = await Promise.all([register(tx, ctx, filter), booksSales(tx, ctx, filter)]);

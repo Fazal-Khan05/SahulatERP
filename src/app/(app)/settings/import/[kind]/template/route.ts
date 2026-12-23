@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/setti
   const session = user ? await getTenantSession() : null;
   const { kind } = await params;
   const format = request.nextUrl.searchParams.get("format");
-  if (!session || !can(session.role, "opening.manage") || !isDataImportKind(kind) || (format !== "csv" && format !== "xlsx")) return plain(404, "Not found");
+  if (!session || !can(session, "opening.manage") || !isDataImportKind(kind) || (format !== "csv" && format !== "xlsx")) return plain(404, "Not found");
   const about = IMPORT_KINDS[kind];
   const headings = templateHeadings(about);
   const name = `${kind.replace(/_/g, "-")}-template.${format}`;

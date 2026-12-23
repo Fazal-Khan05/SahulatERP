@@ -28,7 +28,7 @@ export default function PrintReportPage({ params, searchParams }: PageProps<"/pr
 async function PrintReport({ params, searchParams }: { params: Promise<{ report: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
   const [{ report }, raw] = await Promise.all([params, searchParams]);
-  if (!isReportKey(report) || !can(session.role, "report.read")) notFound();
+  if (!isReportKey(report) || !can(session, "report.read")) notFound();
   const filter = await loadFilter(session, raw);
   const table = await loadReport(session, report, filter, LEDGER_FILE);
   if (!table) notFound();

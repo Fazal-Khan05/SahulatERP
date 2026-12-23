@@ -25,7 +25,7 @@ export async function emailSalesDocument(
   makePdf: () => Promise<{ filename: string; bytes: Uint8Array }>,
   now: () => Date = () => new Date(),
 ): Promise<EmailStatus> {
-  if (!can(ctx.role, "sales.email")) throw new UserError("Your role cannot email sales documents.");
+  if (!can(ctx, "sales.email")) throw new UserError("Your role cannot email sales documents.");
   const form = emailFormSchema.safeParse(input.form);
   if (!form.success) throw new UserError(firstIssue(form.error));
   if (!sender) throw new UserError(NOT_SET_UP);
@@ -123,7 +123,7 @@ async function settleOpenEmails(ctx: TenantContext, sender: MailSender, document
 
 /** A member says what became of an email whose outcome was not known: it arrived, or it did not. */
 export async function settleEmail(ctx: TenantContext, emailId: string, arrived: boolean): Promise<void> {
-  if (!can(ctx.role, "sales.email")) throw new UserError("Your role cannot email sales documents.");
+  if (!can(ctx, "sales.email")) throw new UserError("Your role cannot email sales documents.");
   if (!isUuid(emailId)) throw new UserError("That email was not found.");
   await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const [email] = await tx

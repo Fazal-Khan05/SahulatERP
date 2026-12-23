@@ -23,7 +23,7 @@ export default function GeneralSettingsPage() {
 
 async function General() {
   const session = await requireTenant();
-  if (!can(session.role, "settings.read")) {
+  if (!can(session, "settings.read")) {
     return <p className="text-muted-foreground">Only an owner or an auditor can open these settings.</p>;
   }
   const { productName, logoUrl } = session.branding;
@@ -44,7 +44,7 @@ async function General() {
         The name appears at the top of every screen, and the logo at the top of every screen and every printed
         document, for everyone in {session.tenantName}.
       </p>
-      {can(session.role, "branding.update") ? (
+      {can(session, "branding.update") ? (
         <ActionForm action={updateBrandingAction} submitLabel="Save">
           <Field
             // Remount with the saved value after a save, so the field never shows a stale name.

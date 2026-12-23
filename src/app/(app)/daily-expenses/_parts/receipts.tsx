@@ -15,7 +15,7 @@ export const RECEIPT_TYPES = FILE_TYPES.join(",");
 /** The receipts kept with an expense, each opened through a link good for one minute, and, for the owner and an accountant, the way to add one. */
 export async function ReceiptsCard({ session, expenseId }: { session: Session; expenseId: string }) {
   const receipts = await listReceipts(session, expenseId);
-  const keeper = can(session.role, "cash_bank.manage");
+  const keeper = can(session, "cash_bank.manage");
   if (receipts.length === 0 && !keeper) return null;
   return (
     <Card title="Receipts">

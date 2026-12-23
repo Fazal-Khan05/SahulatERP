@@ -19,7 +19,7 @@ export async function uploadFile(
   store: ObjectStore,
   input: { name: unknown; bytes: Uint8Array },
 ): Promise<{ id: string }> {
-  if (!can(ctx.role, "file.upload")) throw new UserError("Only an owner can add files.");
+  if (!can(ctx, "file.upload")) throw new UserError("Only an owner can add files.");
   const name = fileNameSchema.safeParse(input.name);
   if (!name.success) throw new UserError(firstIssue(name.error));
   const checked = checkFile(input.bytes);

@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { LOGO_MAX_BYTES, MEMBER_ROLES, MODULES } from "./rules";
+import { LOGO_MAX_BYTES, MEMBER_ROLES, MODULES, type AreaLimits } from "./rules";
 
 // Tables only. Row-level security, grants and the app.* helper functions are written by hand in
 // the migration that creates these tables (drizzle/0000_*.sql); Drizzle does not manage them.
@@ -50,6 +50,10 @@ export const memberships = pgTable(
     // null = every branch; a list = only those branches.
     branchIds: uuid("branch_ids").array(),
     active: boolean().notNull().default(true),
+    // What the owner lowered for this person, by area ({"payroll": "none"}); null = as the role.
+    areaLimits: jsonb("area_limits").$type<AreaLimits>(),
+    // The owner's tick: may invite people, never with more access than their own.
+    mayInvite: boolean("may_invite").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     createdBy: uuid("created_by").notNull(),
   },
@@ -57,6 +61,8 @@ export const memberships = pgTable(
     primaryKey({ columns: [t.tenantId, t.userId] }),
     index("memberships_user_id_idx").on(t.userId),
     check("memberships_owner_has_every_branch", sql`${t.role} <> 'owner' or ${t.branchIds} is null`),
+    check("memberships_owner_has_everything", sql`${t.role} <> 'owner' or (${t.areaLimits} is null and not ${t.mayInvite})`),
+    check("memberships_limits_shape", sql`${t.areaLimits} is null or jsonb_typeof(${t.areaLimits}) = 'object'`),
   ],
 );
 
@@ -98,6 +104,8 @@ export const invitations = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }),
     // The Supabase Auth user the invitation became.
     userId: uuid("user_id"),
+    // What the person will have less of than their role, as on memberships.
+    areaLimits: jsonb("area_limits").$type<AreaLimits>(),
   },
   (t) => [
     unique("invitations_tenant_id_id_key").on(t.tenantId, t.id),
@@ -105,6 +113,8 @@ export const invitations = pgTable(
       .on(t.tenantId, sql`lower(${t.email})`)
       .where(sql`${t.status} = 'pending'`),
     check("invitations_owner_has_every_branch", sql`${t.role} <> 'owner' or ${t.branchIds} is null`),
+    check("invitations_owner_has_everything", sql`${t.role} <> 'owner' or ${t.areaLimits} is null`),
+    check("invitations_limits_shape", sql`${t.areaLimits} is null or jsonb_typeof(${t.areaLimits}) = 'object'`),
   ],
 );
 

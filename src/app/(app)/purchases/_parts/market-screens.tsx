@@ -25,7 +25,7 @@ type Query = { item?: string | string[]; quantity?: string | string[]; warehouse
 export async function MarketPurchaseScreen({ searchParams }: { searchParams: Promise<Query> }) {
   const session = await requireTenant();
   if (!session.modules.purchasing) return <Refused title={TITLE}>Purchasing is switched off for this company.</Refused>;
-  if (!can(session.role, "market_purchase.manage")) return <Refused title={TITLE}>{ONLY_BUYERS}</Refused>;
+  if (!can(session, "market_purchase.manage")) return <Refused title={TITLE}>{ONLY_BUYERS}</Refused>;
   const [query, choices] = await Promise.all([searchParams, getMarketPurchaseChoices(session)]);
   const back = backToSales(first(query.back));
   const head = (
@@ -107,7 +107,7 @@ export async function ShortOfStock({
 }) {
   const short = shortages(rows);
   const boughtId = first(bought);
-  const purchase = isUuid(boughtId) && can(session.role, "market_purchase.manage") ? await getMarketPurchase(session, boughtId) : null;
+  const purchase = isUuid(boughtId) && can(session, "market_purchase.manage") ? await getMarketPurchase(session, boughtId) : null;
   const done = purchase ? (
     <p role="status" data-testid="market-bought" className="text-sm">
       Bought and in stock: goods received note {purchase.receipt?.number}, bill{" "}
@@ -118,7 +118,7 @@ export async function ShortOfStock({
     </p>
   ) : null;
   if (short.length === 0) return done;
-  const buyer = can(session.role, "market_purchase.manage") && session.modules.purchasing;
+  const buyer = can(session, "market_purchase.manage") && session.modules.purchasing;
   const quantity = (value: Decimal, unit: string | null) => `${formatQuantity(value)}${unit ? ` ${unit}` : ""}`;
   // An item sold only by the carton here is still counted in its own unit, which no line names.
   const counted = (unit: string | null) => (unit ? "" : " (counted in the item's own unit)");

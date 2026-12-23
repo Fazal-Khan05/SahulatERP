@@ -32,7 +32,7 @@ export default function SignInsPage() {
 
 async function SignIns() {
   const session = await requireTenant();
-  if (!can(session.role, "audit.read")) {
+  if (!can(session, "audit.read")) {
     return <p className="text-muted-foreground">Only an owner or an auditor can see the sign-in history.</p>;
   }
 

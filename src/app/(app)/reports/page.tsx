@@ -25,8 +25,8 @@ export default function ReportsPage() {
 // track lists its reports in its own file in src/tracks; this page is not edited for them.
 async function Reports() {
   const session = await requireTenant();
-  const books = can(session.role, "report.read");
-  const sections = reportsFor(session.role, session.modules);
+  const books = can(session, "report.read");
+  const sections = reportsFor(session, session.modules);
   if (!books && sections.length === 0) return <p className="text-muted-foreground">Only an owner, an accountant or an auditor can see the ledger reports.</p>;
   return (
     <div className="space-y-6">

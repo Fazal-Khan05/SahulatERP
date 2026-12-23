@@ -35,7 +35,7 @@ function refusal(error: unknown, date: string): UserError | null {
 
 /** Sends goods from a warehouse of the member's own to a warehouse of another branch. `key` makes a second press of the button the same transfer. */
 export async function sendBranchTransfer(ctx: TenantContext, raw: RawTransfer & { key?: unknown }): Promise<{ id: string; number: string }> {
-  if (!can(ctx.role, "stock_transfer.manage")) throw new UserError(ONLY_WAREHOUSE);
+  if (!can(ctx, "stock_transfer.manage")) throw new UserError(ONLY_WAREHOUSE);
   const read = readTransfer(raw);
   if (!read.ok) throw new UserError(read.reason);
   const draft = read.draft;
@@ -66,7 +66,7 @@ export async function sendBranchTransfer(ctx: TenantContext, raw: RawTransfer & 
 
 /** Receives a transfer on its way to one of the member's branches: all of it arrives, worth what it left at. */
 export async function receiveBranchTransfer(ctx: TenantContext, id: unknown, rawDate: unknown): Promise<{ number: string }> {
-  if (!can(ctx.role, "stock_transfer.manage")) throw new UserError(ONLY_WAREHOUSE);
+  if (!can(ctx, "stock_transfer.manage")) throw new UserError(ONLY_WAREHOUSE);
   if (!isUuid(id)) throw new UserError("That transfer is not on its way to one of your branches.");
   if (!isIsoDate(rawDate)) throw new UserError("Enter the day the goods arrived.");
   const date = rawDate;

@@ -30,7 +30,7 @@ export default function ActivityPage() {
 
 async function Activity() {
   const session = await requireTenant();
-  if (!can(session.role, "audit.read")) {
+  if (!can(session, "audit.read")) {
     return <p className="text-muted-foreground">Only an owner or an auditor can see the activity log.</p>;
   }
 

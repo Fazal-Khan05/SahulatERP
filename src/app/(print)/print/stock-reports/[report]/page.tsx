@@ -28,7 +28,7 @@ export default function PrintStockReportPage({ params, searchParams }: PageProps
 async function PrintStockReport({ params, searchParams }: { params: Promise<{ report: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
   const [{ report }, raw] = await Promise.all([params, searchParams]);
-  if (!isStockReportKey(report) || !session.modules.inventory || !can(session.role, STOCK_REPORTS[report].permission)) notFound();
+  if (!isStockReportKey(report) || !session.modules.inventory || !can(session, STOCK_REPORTS[report].permission)) notFound();
   const filter = await loadStockFilter(session, raw);
   const table = await getStockReport(session, report, filter, todayIso(new Date()));
   return (

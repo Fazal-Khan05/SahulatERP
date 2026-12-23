@@ -31,7 +31,7 @@ function StatusPill({ status, testId }: { status: ManualJournalStatus; testId?: 
 
 export async function JournalsScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "journal.read")) {
+  if (!can(session, "journal.read")) {
     return (
       <>
         <PageHead title="Journals" />
@@ -43,7 +43,7 @@ export async function JournalsScreen() {
   return (
     <>
       <PageHead title="Journals" sub="Entries made by hand, such as depreciation, a correction, or the owner's money put in or taken out." />
-      {can(session.role, "journal.manage") ? (
+      {can(session, "journal.manage") ? (
         <p className="mb-4">
           <Link href="/journals/new" className={buttonVariants()}>
             New journal
@@ -127,7 +127,7 @@ function NoChart() {
 
 export async function NewJournalScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "journal.manage")) {
+  if (!can(session, "journal.manage")) {
     return (
       <>
         <PageHead title="New journal" />
@@ -197,7 +197,7 @@ function LinesTable({ journal }: { journal: ManualJournal }) {
 
 export async function JournalScreen({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ refused?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "journal.read")) {
+  if (!can(session, "journal.read")) {
     return (
       <>
         <PageHead title="Journal" />
@@ -208,7 +208,7 @@ export async function JournalScreen({ params, searchParams }: { params: Promise<
   const [{ id }, { refused }] = await Promise.all([params, searchParams]);
   const journal = await getManualJournal(session, id);
   if (!journal) notFound();
-  const manager = can(session.role, "journal.manage");
+  const manager = can(session, "journal.manage");
   const loadedAt = journal.updatedAt.toISOString();
   const back = (
     <p className="mb-2 text-sm">

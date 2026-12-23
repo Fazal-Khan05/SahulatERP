@@ -116,7 +116,7 @@ export async function requireUser(): Promise<SessionUser> {
   return { id: account.id, email: account.email, canCreateCompany: account.canCreateCompany };
 }
 
-export type TenantSession = TenantContext & {
+export type TenantSession = TenantContext & Pick<MembershipSummary, "limits" | "mayInvite"> & {
   /** Every company the user is an active member of, for the switcher. */
   memberships: MembershipSummary[];
   canCreateCompany: boolean;
@@ -146,6 +146,8 @@ export const getTenantSession = cache(async (): Promise<TenantSession | null> =>
     tenantName: active.tenantName,
     role: active.role,
     branchIds: active.branchIds,
+    limits: active.limits,
+    mayInvite: active.mayInvite,
     memberships,
     canCreateCompany: user.canCreateCompany,
     branding: active.branding,

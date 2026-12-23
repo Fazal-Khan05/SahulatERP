@@ -46,13 +46,13 @@ const money = "py-2 pr-4 text-right whitespace-nowrap tabular-nums";
 
 async function Opening() {
   const session = await requireTenant();
-  if (!can(session.role, "opening.read")) {
+  if (!can(session, "opening.read")) {
     return <p className="text-muted-foreground">Only an owner, an accountant or an auditor can see the opening balances.</p>;
   }
   if (session.branchIds !== null) {
     return <p className="text-muted-foreground">Opening balances belong to the whole company. They are entered and read by someone who works in every branch.</p>;
   }
-  const manager = can(session.role, "opening.manage");
+  const manager = can(session, "opening.manage");
   const entry = await getOpening(session);
 
   if (!entry) {

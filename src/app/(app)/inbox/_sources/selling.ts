@@ -9,7 +9,7 @@ import type { InboxSource } from "./shape";
 // Track A, selling and collecting: what its screens leave waiting on someone.
 export const waiting: InboxSource = async (session) => {
   // Only the owner can let an order over the credit limit through, so only the owner is asked.
-  const held = can(session.role, "sales.approve_credit") && session.modules.sales ? await listOrdersOnHold(session) : [];
+  const held = can(session, "sales.approve_credit") && session.modules.sales ? await listOrdersOnHold(session) : [];
   const orders = held.map((order) => ({
     key: `sales-hold-${order.id}`,
     href: `/sales/${order.id}`,
@@ -18,7 +18,7 @@ export const waiting: InboxSource = async (session) => {
   }));
   // Cheques in hand whose date has come can go to the bank: one line for whoever records receipts.
   const today = todayIso(new Date());
-  const due = can(session.role, "receipt.manage") && session.modules.collections ? (await listCheques(session)).rows.filter((cheque) => cheque.chequeStage === "received" && (cheque.chequeDate ?? "") <= today) : [];
+  const due = can(session, "receipt.manage") && session.modules.collections ? (await listCheques(session)).rows.filter((cheque) => cheque.chequeStage === "received" && (cheque.chequeDate ?? "") <= today) : [];
   const cheques =
     due.length === 0
       ? []

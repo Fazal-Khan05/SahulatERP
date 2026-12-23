@@ -16,7 +16,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/print
   const { id } = await params;
   const user = await getSessionUser();
   const session = user ? await getTenantSession() : null;
-  if (!session || !session.modules.collections || !can(session.role, "recovery.read")) return notFound();
+  if (!session || !session.modules.collections || !can(session, "recovery.read")) return notFound();
   try {
     const period = readPeriod(Object.fromEntries(request.nextUrl.searchParams), todayIso(new Date()));
     const [data, { letterhead, pictures }] = await Promise.all([getCustomerStatement(session, id, period), getPdfLetterhead(session)]);

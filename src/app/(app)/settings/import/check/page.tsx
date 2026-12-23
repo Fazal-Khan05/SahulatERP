@@ -23,7 +23,7 @@ export default function ImportCheckPage() {
 
 async function ImportCheck() {
   const session = await requireTenant();
-  if (!can(session.role, "opening.manage")) {
+  if (!can(session, "opening.manage")) {
     return <p className="text-muted-foreground">Only an owner or an accountant can import a company&apos;s data.</p>;
   }
   const state = await getImportState(session);

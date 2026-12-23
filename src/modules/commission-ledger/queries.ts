@@ -12,7 +12,7 @@ import { totalsOf, type MovementType, type Totals } from "./rules";
 // back: the owner, an accountant and the auditor read everyone's, anyone else their own.
 
 export function requireEarnedAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "commission_earned.read")) throw new UserError("Your role does not include what the sales team has earned in commission.");
+  if (!can(ctx, "commission_earned.read")) throw new UserError("Your role does not include what the sales team has earned in commission.");
 }
 
 const d = (value: string | null) => new Decimal(value ?? "0");
@@ -119,7 +119,7 @@ export type EarnedOverview = { people: PersonTotals[]; accruals: Accrual[]; more
  * narrows the accruals to one person.
  */
 export async function getEarned(ctx: TenantContext, userId: string | null = null): Promise<EarnedOverview> {
-  if (!can(ctx.role, "commission_earned.read") && !can(ctx.role, "commission_earned.own")) throw new UserError("Your role does not include commission.");
+  if (!can(ctx, "commission_earned.read") && !can(ctx, "commission_earned.own")) throw new UserError("Your role does not include commission.");
   const only = userId !== null && isUuid(userId) ? userId : null;
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const [team, sums, accruals] = await Promise.all([
@@ -152,7 +152,7 @@ export async function getEarned(ctx: TenantContext, userId: string | null = null
 
 /** The commission on one invoice, for its own page: who earned what on it, and where each stands. */
 export async function getInvoiceCommission(ctx: TenantContext, invoiceId: string): Promise<{ accruals: Accrual[]; totals: Totals; names: Record<string, string> } | null> {
-  if (!can(ctx.role, "commission_earned.read") || !isUuid(invoiceId)) return null;
+  if (!can(ctx, "commission_earned.read") || !isUuid(invoiceId)) return null;
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const accruals = await selectAccruals(tx, ctx.tenantId, { invoiceId });
     if (accruals.length === 0) return null;
@@ -186,7 +186,7 @@ export type Payment = { id: string; number: string; userId: string; name: string
 
 /** Commission payments the reader may see, newest first. */
 export async function listPayments(ctx: TenantContext): Promise<Payment[]> {
-  if (!can(ctx.role, "commission_earned.read") && !can(ctx.role, "commission_earned.own")) throw new UserError("Your role does not include commission.");
+  if (!can(ctx, "commission_earned.read") && !can(ctx, "commission_earned.own")) throw new UserError("Your role does not include commission.");
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const rows = await tx.execute<{ id: string; number: string; user_id: string; payment_date: string; account_name: string | null; gross: string; recovered: string; amount: string; note: string | null }>(sql`
       select p.id, p.number, p.user_id, p.payment_date::text, a.name as account_name, p.gross::text, p.recovered::text, p.amount::text, p.note

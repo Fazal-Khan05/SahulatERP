@@ -29,7 +29,7 @@ export default function PrintProductSummaryPage({ searchParams }: PageProps<"/pr
 
 async function PrintProductSummary({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
-  if (!session.modules.sales || !can(session.role, SALES_REPORT_PERMISSION)) notFound();
+  if (!session.modules.sales || !can(session, SALES_REPORT_PERMISSION)) notFound();
   const asked = await loadProductAsked(session, await searchParams);
   const summary = asked.product ? await getProductSummary(session, asked.product, asked.dates.yearStart, null) : null;
   if (asked.product && !summary) notFound();

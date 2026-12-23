@@ -17,10 +17,10 @@ import { goodsReceiptLines, goodsReceipts, purchaseOrderLines, purchaseOrders } 
 // arrive, never its cost) comes from the database's own functions.
 
 export function requireOrderAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "purchase_order.read")) throw new UserError("Your role does not include purchase orders.");
+  if (!can(ctx, "purchase_order.read")) throw new UserError("Your role does not include purchase orders.");
 }
 export function requireReceiptAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "goods_receipt.read")) throw new UserError("Your role does not include goods received.");
+  if (!can(ctx, "goods_receipt.read")) throw new UserError("Your role does not include goods received.");
 }
 
 const d = (value: string | null) => new Decimal(value ?? "0");

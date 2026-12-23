@@ -31,7 +31,7 @@ export async function MoneyInOutScreen({ direction }: { direction: Direction }) 
   if (why) return <Shut title={words.title} why={why} />;
   // The company's accounts belong to the whole company: kept by someone who works in every branch.
   const whole = session.branchIds === null;
-  const manager = can(session.role, "cash_bank.manage") && whole;
+  const manager = can(session, "cash_bank.manage") && whole;
   const [rows, accounts, others] = await Promise.all([whole ? listMoneyInOut(session, direction) : [], listCashBankAccounts(session), manager ? listOtherAccounts(session, direction) : []]);
   const usable = accounts.filter((a) => !a.archived);
   return (
@@ -152,7 +152,7 @@ export async function MoneyInOutEntryScreen({ params }: { params: Promise<{ id: 
         </p>
         <Books title="In the books" lines={found.journal} />
         <Books title="Taken back" lines={found.reversal} />
-        {found.status === "posted" && can(session.role, "cash_bank.manage") ? <CancelCard action={cancelMoneyInOutAction.bind(null, found.id)} word="entry" /> : null}
+        {found.status === "posted" && can(session, "cash_bank.manage") ? <CancelCard action={cancelMoneyInOutAction.bind(null, found.id)} word="entry" /> : null}
       </div>
     </>
   );

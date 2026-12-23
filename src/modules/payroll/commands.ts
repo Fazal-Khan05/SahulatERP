@@ -30,7 +30,7 @@ import { employeeAttendance, employees } from "./schema";
 // Nothing here posts to the books: payroll runs are Step 41's.
 
 function requireManager(ctx: TenantContext): void {
-  if (!can(ctx.role, "payroll.manage")) throw new UserError("Only the owner or the payroll administrator keeps employees and their pay.");
+  if (!can(ctx, "payroll.manage")) throw new UserError("Only the owner or the payroll administrator keeps employees and their pay.");
 }
 
 const NOT_HERE = "That employee is not in this company.";
@@ -228,7 +228,7 @@ export async function importAttendance(ctx: TenantContext, month: unknown, file:
 }
 
 function requireRates(ctx: TenantContext): void {
-  if (!can(ctx.role, "statutory_rate.manage")) throw new UserError("Only the owner, an accountant or the payroll administrator keeps the statutory rates.");
+  if (!can(ctx, "statutory_rate.manage")) throw new UserError("Only the owner, an accountant or the payroll administrator keeps the statutory rates.");
 }
 
 /**

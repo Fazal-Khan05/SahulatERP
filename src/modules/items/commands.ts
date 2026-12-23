@@ -30,7 +30,7 @@ const NOT_HERE = "That item is not in this company.";
 const UNIT_TAKEN = "A unit with this name or short form already exists.";
 
 function requireManager(ctx: TenantContext): void {
-  if (!can(ctx.role, "item.manage")) throw new UserError("Only an owner or an accountant can change items.");
+  if (!can(ctx, "item.manage")) throw new UserError("Only an owner or an accountant can change items.");
 }
 
 /** Adds a unit, such as Piece (pc) or Carton (ctn). */

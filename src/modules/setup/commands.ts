@@ -31,7 +31,7 @@ export async function withSetupLock<T>(ctx: TenantContext, run: () => Promise<T>
  * part was already in place.
  */
 export async function recordSetup(ctx: TenantContext, setup: SetupInput, facts: SetupFacts): Promise<void> {
-  if (!can(ctx.role, "setup.complete")) throw new UserError("Only the owner can set up the company.");
+  if (!can(ctx, "setup.complete")) throw new UserError("Only the owner can set up the company.");
   try {
     await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
       const [row] = await tx

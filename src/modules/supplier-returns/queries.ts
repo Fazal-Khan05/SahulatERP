@@ -12,7 +12,7 @@ import type { Returnable, ReturnStatus } from "./rules";
 // branches they work in.
 
 export function requireReturnAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "supplier_return.read")) throw new UserError("Your role does not include supplier returns.");
+  if (!can(ctx, "supplier_return.read")) throw new UserError("Your role does not include supplier returns.");
 }
 
 const d = (value: string | null) => new Decimal(value ?? "0");

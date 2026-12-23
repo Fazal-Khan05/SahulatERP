@@ -61,14 +61,14 @@ function DetailFields({ shipment }: { shipment?: Shipment }) {
 
 export async function ShipmentsScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "shipment.read") || !session.modules.purchasing) return <Refused title="Shipments">{NO_SHIPMENTS}</Refused>;
+  if (!can(session, "shipment.read") || !session.modules.purchasing) return <Refused title="Shipments">{NO_SHIPMENTS}</Refused>;
   if (!session.modules.imports) return <Refused title="Shipments">{IMPORTS_OFF}</Refused>;
   const { rows, more, inTransit } = await listShipments(session);
   return (
     <>
       <PageHead title="Shipments" sub="Consignments from suppliers, with the charges of bringing them in. Closing a shipment adds those charges to what its goods cost." />
       <Sections session={session} current="/purchases/shipments" />
-      {can(session.role, "shipment.manage") ? (
+      {can(session, "shipment.manage") ? (
         <p className="mb-4">
           <Link href="/purchases/shipments/new" className={buttonVariants()}>
             New shipment
@@ -147,7 +147,7 @@ export async function ShipmentsScreen() {
 
 export async function NewShipmentScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "shipment.manage") || !session.modules.purchasing) return <Refused title="New shipment">Only an owner or an accountant can work on shipments.</Refused>;
+  if (!can(session, "shipment.manage") || !session.modules.purchasing) return <Refused title="New shipment">Only an owner or an accountant can work on shipments.</Refused>;
   if (!session.modules.imports) return <Refused title="New shipment">{IMPORTS_OFF}</Refused>;
   const choices = await getShipmentChoices(session);
   const back = <Back href="/purchases/shipments" label="Shipments" />;
@@ -210,13 +210,13 @@ export async function NewShipmentScreen() {
 
 export async function ShipmentScreen({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "shipment.read") || !session.modules.purchasing) return <Refused title="Shipment">{NO_SHIPMENTS}</Refused>;
+  if (!can(session, "shipment.read") || !session.modules.purchasing) return <Refused title="Shipment">{NO_SHIPMENTS}</Refused>;
   if (!session.modules.imports) return <Refused title="Shipment">{IMPORTS_OFF}</Refused>;
   const { id } = await params;
   const shipment = await getShipment(session, id);
   if (!shipment) notFound();
   const loadedAt = shipment.updatedAt.toISOString();
-  const manage = can(session.role, "shipment.manage") && shipment.status !== "cancelled";
+  const manage = can(session, "shipment.manage") && shipment.status !== "cancelled";
   const open = shipment.status === "open";
   const waiting = shipment.charges.filter((charge) => charge.allocationId === null);
   const preview = shipment.preview && shipment.preview.ok ? shipment.preview.preview : null;
@@ -363,7 +363,7 @@ export async function ShipmentScreen({ params }: { params: Promise<{ id: string 
                   {shipment.charges.map((charge) => (
                     <tr key={charge.id}>
                       <td className="py-2 pr-4 font-medium whitespace-nowrap">
-                        {can(session.role, "supplier_bill.read") ? (
+                        {can(session, "supplier_bill.read") ? (
                           <Link href={`/purchases/bills/${charge.billId}`} className="underline-offset-4 hover:underline">
                             {charge.billNumber}
                           </Link>
@@ -489,7 +489,7 @@ export async function ShipmentScreen({ params }: { params: Promise<{ id: string 
                       <td className="py-2 pr-4 text-right tabular-nums">{formatAmount(run.toCogs)}</td>
                       <td className="py-2 pr-4 text-right tabular-nums">{formatAmount(run.total)}</td>
                       <td className="py-2">
-                        {can(session.role, "journal.read") ? (
+                        {can(session, "journal.read") ? (
                           <Link href={`/journals/${run.journalId}`} className="underline-offset-4 hover:underline">
                             See the journal
                           </Link>

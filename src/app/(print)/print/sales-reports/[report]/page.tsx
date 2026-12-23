@@ -28,7 +28,7 @@ export default function PrintSalesReportPage({ params, searchParams }: PageProps
 async function PrintSalesReport({ params, searchParams }: { params: Promise<{ report: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
   const [{ report }, raw] = await Promise.all([params, searchParams]);
-  if (!isSalesReportKey(report) || !session.modules.sales || !can(session.role, SALES_REPORT_PERMISSION)) notFound();
+  if (!isSalesReportKey(report) || !session.modules.sales || !can(session, SALES_REPORT_PERMISSION)) notFound();
   const filter = await loadSalesFilter(session, raw);
   const table = await getSalesReport(session, report, filter);
   return (

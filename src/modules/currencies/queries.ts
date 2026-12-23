@@ -20,7 +20,7 @@ export type CurrencyRow = {
 
 /** The company's currencies, base first, each with its newest rate. */
 export async function listCurrencies(ctx: TenantContext): Promise<CurrencyRow[]> {
-  if (!can(ctx.role, "currency.read")) throw new UserError(NO_ACCESS);
+  if (!can(ctx, "currency.read")) throw new UserError(NO_ACCESS);
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const [rows, newest] = await Promise.all([
       tx
@@ -45,7 +45,7 @@ export async function listCurrencies(ctx: TenantContext): Promise<CurrencyRow[]>
 
 /** The rates entered most recently, newest date first. */
 export async function listRates(ctx: TenantContext, limit = 60) {
-  if (!can(ctx.role, "currency.read")) throw new UserError(NO_ACCESS);
+  if (!can(ctx, "currency.read")) throw new UserError(NO_ACCESS);
   const rows = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx
       .select({

@@ -33,7 +33,7 @@ async function StockReport({ params, searchParams }: { params: Promise<{ report:
   const [{ report }, raw] = await Promise.all([params, searchParams]);
   if (!isStockReportKey(report)) notFound();
   const about = STOCK_REPORTS[report];
-  const refused = !session.modules.inventory ? "Inventory is switched off for this company." : !can(session.role, about.permission) ? (about.permission === "stock.read" ? "Your role does not include inventory." : "Only an owner, an accountant or an auditor can see what stock cost.") : null;
+  const refused = !session.modules.inventory ? "Inventory is switched off for this company." : !can(session, about.permission) ? (about.permission === "stock.read" ? "Your role does not include inventory." : "Only an owner, an accountant or an auditor can see what stock cost.") : null;
   if (refused) {
     return (
       <>

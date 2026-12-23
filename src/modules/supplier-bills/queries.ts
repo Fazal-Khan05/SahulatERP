@@ -11,7 +11,7 @@ import { figureBill, type BillFigures, type BillStatus, type BillTaxTables, type
 // by the owner and whoever keeps or checks the books, in the branches they work in.
 
 export function requireBillAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "supplier_bill.read")) throw new UserError("Your role does not include supplier bills.");
+  if (!can(ctx, "supplier_bill.read")) throw new UserError("Your role does not include supplier bills.");
 }
 
 const d = (value: string | null) => new Decimal(value ?? "0");

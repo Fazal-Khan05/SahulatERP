@@ -27,7 +27,7 @@ const BASIS_LABELS = { monthly: "Monthly salary", daily: "Daily wage" } as const
 /** Why this member cannot open the payroll screens, or null. */
 export function closed(session: Session, also: "statutory_rate.manage" | null = null): string | null {
   if (!session.modules.payroll) return "Payroll is switched off for this company. An owner switches it on under Settings, Modules.";
-  if (!can(session.role, "payroll.read") && !(also && can(session.role, also))) return "Your role does not include payroll.";
+  if (!can(session, "payroll.read") && !(also && can(session, also))) return "Your role does not include payroll.";
   return null;
 }
 
@@ -85,7 +85,7 @@ export async function EmployeesScreen({ searchParams }: { searchParams: Promise<
               Find
             </button>
           </form>
-          {can(session.role, "payroll.manage") ? (
+          {can(session, "payroll.manage") ? (
             <Link href="/payroll/employees/new" className={buttonVariants({ className: "ml-auto" })}>
               New employee
             </Link>
@@ -214,7 +214,7 @@ async function EmployeeFields({ session, employee }: { session: Session; employe
 
 export async function NewEmployeeScreen() {
   const session = await requireTenant();
-  const why = closed(session) ?? (can(session.role, "payroll.manage") ? null : "Only the owner or the payroll administrator adds employees.");
+  const why = closed(session) ?? (can(session, "payroll.manage") ? null : "Only the owner or the payroll administrator adds employees.");
   if (why) return <Shut title="New employee" why={why} />;
   return (
     <>
@@ -242,7 +242,7 @@ export async function EmployeeScreen({ params, more }: { params: Promise<{ id: s
   const today = todayIso(new Date());
   const [employee, tables] = await Promise.all([getEmployee(session, id, today), getPayrollTables(session)]);
   if (!employee) notFound();
-  const manager = can(session.role, "payroll.manage");
+  const manager = can(session, "payroll.manage");
   const monthly = employee.payBasis === "monthly";
   const preview = monthly ? taxPreview(tables, employee.payNow, today) : null;
   const deductions = employee.payNow.get("fixed_deduction");
@@ -464,7 +464,7 @@ export async function AttendanceScreen({ searchParams }: { searchParams: Promise
             </table>
           )}
         </Card>
-        {can(session.role, "payroll.manage") ? (
+        {can(session, "payroll.manage") ? (
           <Card title={`Import the attendance file for ${monthName(month)}`}>
             <p className="mb-3 text-sm text-muted-foreground">
               A CSV file with the columns <strong>Code</strong>, <strong>Days worked</strong> and <strong>Unpaid days</strong>, one row per employee, in whole or half days. If any row is wrong, nothing is
@@ -555,7 +555,7 @@ export async function RatesScreen() {
             </div>
           )}
         </Card>
-        {can(session.role, "statutory_rate.manage") ? (
+        {can(session, "statutory_rate.manage") ? (
           <Card title="Add a figure from a date">
             <ActionForm action={setStatutoryRateAction} submitLabel="Save figure">
               <div className="grid gap-4 sm:grid-cols-3">

@@ -6,7 +6,7 @@ import { UserError } from "@/lib/errors";
 import { formatAmount } from "@/lib/money";
 import { selectSalesTeam } from "@/modules/sales-team/queries";
 import { canonicalId, namer } from "@/modules/sales-team/rules";
-import { can, type TenantContext } from "@/modules/tenant/rules";
+import { can, type Access, type TenantContext } from "@/modules/tenant/rules";
 import { buildCommissionStatement, figuresByPerson, figuresOf, type CommissionStatement, type MovementType, type PersonFigures } from "./rules";
 
 // Read models for commission statements (Step 39). The database decides whose statement a
@@ -14,7 +14,7 @@ import { buildCommissionStatement, figuresByPerson, figuresOf, type CommissionSt
 // the owner, an accountant and the auditor everyone's, anyone else their own and their team's.
 
 /** Whoever can earn or oversee commission may open the statements; the database narrows it to whose. */
-export const canReadStatements = (ctx: Pick<TenantContext, "role">) => can(ctx.role, "commission_earned.read") || can(ctx.role, "commission_earned.own");
+export const canReadStatements = (ctx: Access) => can(ctx, "commission_earned.read") || can(ctx, "commission_earned.own");
 
 function requireStatements(ctx: TenantContext): void {
   if (!canReadStatements(ctx)) throw new UserError("Your role does not include commission statements.");

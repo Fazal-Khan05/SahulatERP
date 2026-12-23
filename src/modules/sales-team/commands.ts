@@ -11,7 +11,7 @@ import { salesPeople } from "./schema";
 // added by the database when they join (drizzle/0058_sales_people.sql).
 
 function requireOwner(ctx: TenantContext): void {
-  if (!can(ctx.role, "sales_team.manage")) throw new UserError("Only the owner changes the sales team.");
+  if (!can(ctx, "sales_team.manage")) throw new UserError("Only the owner changes the sales team.");
 }
 
 const NOT_HERE = "That salesperson was not found.";

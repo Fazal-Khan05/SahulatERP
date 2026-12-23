@@ -73,7 +73,7 @@ export async function createBranch(ctx: TenantContext, rawName: unknown): Promis
  * Records an invitation. An owner may invite anyone; a person with the owner's tick only someone
  * who gets no role, branch or area they do not have themselves. The database's own function
  * checks all of that again, cuts the areas to theirs and writes the audit row
- * (drizzle/0059_member_permissions.sql). The account itself is created by `npm run invites:send`, which holds the
+ * (drizzle/0060_member_permissions.sql). The account itself is created by `npm run invites:send`, which holds the
  * service-role key; the web app never does.
  */
 export async function inviteMember(ctx: TenantContext, raw: unknown): Promise<{ id: string }> {

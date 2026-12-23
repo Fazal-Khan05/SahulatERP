@@ -3,7 +3,7 @@ import type { MemberRole, Permission } from "./rules";
 // What one person may see and do, area by area (docs/later/permissions.md). A person's role is the
 // starting point; the owner can lower an area for one person, and never raise it. No I/O.
 //
-// The database holds the same rules (drizzle/0059_member_permissions.sql): app.role_area() is the
+// The database holds the same rules (drizzle/0060_member_permissions.sql): app.role_area() is the
 // table of areaLevel() below for each role, and areas.db.test.ts compares the two.
 
 export const AREAS = ["sales", "customers", "items", "receipts", "purchases", "inventory", "cash_bank", "payroll", "commissions", "accounts", "settings"] as const;

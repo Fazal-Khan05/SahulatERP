@@ -79,6 +79,9 @@ function memoryStore(options: { fail?: boolean } = {}) {
       if (options.fail) throw new Error("store is down");
       objects.set(key, { bytes, contentType });
     },
+    async get(key) {
+      return objects.get(key)!.bytes;
+    },
     async signedDownloadUrl(key) {
       return `memory://${key}`;
     },

@@ -9,8 +9,7 @@ import { requireTenant } from "@/lib/auth/session";
 import { formatDateTime, todayIso } from "@/lib/format";
 import { formatIsoDate } from "@/modules/currencies/rules";
 import { getCustomerStatement } from "@/modules/recovery/queries";
-import { readPeriod } from "@/modules/recovery/rules";
-import { can } from "@/modules/tenant/rules";
+import { readPeriod, seesWholeBalance } from "@/modules/recovery/rules";
 import { StatementBody } from "../../../../(app)/recovery/_parts/parts";
 
 export const metadata: Metadata = { title: "Statement" };
@@ -28,7 +27,7 @@ export default function PrintStatementPage({ params, searchParams }: PageProps<"
 
 async function PrintStatement({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
-  if (!session.modules.collections || !can(session, "recovery.read")) notFound();
+  if (!session.modules.collections || !seesWholeBalance(session)) notFound();
   const [{ id }, raw] = await Promise.all([params, searchParams]);
   const period = readPeriod(raw, todayIso(new Date()));
   const data = await getCustomerStatement(session, id, period);
@@ -49,7 +48,7 @@ async function PrintStatement({ params, searchParams }: { params: Promise<{ id: 
       </div>
       <PrintHeader companyName={session.tenantName} productName={session.branding.productName} logoUrl={session.branding.logoUrl} />
       <div className="mt-6 flex items-end justify-between gap-4">
-        <h1 className="text-xl font-bold">Statement of account</h1>
+        <h1 className="text-xl font-bold">Customer ledger</h1>
         <p className="text-sm">
           {formatIsoDate(period.from)} to {formatIsoDate(period.to)}
         </p>

@@ -1,12 +1,14 @@
 import "server-only";
 import Decimal from "decimal.js";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { isUuid, withTenant, type Tx } from "@/db";
 import { UserError } from "@/lib/errors";
+import { fiscalPeriods } from "@/modules/numbering/schema";
 import { contacts, customers, partyAddresses } from "@/modules/parties/schema";
+import { selectYearStart } from "@/modules/reports/queries";
 import { memberships } from "@/modules/tenant/schema";
 import { can, type TenantContext } from "@/modules/tenant/rules";
-import { ageOpenItems, buildStatement, promiseState, type CustomerAgeing, type OpenItem, type PromiseState, type Statement } from "./rules";
+import { ageOpenItems, buildStatement, julyStart, ledgerPeriods, promiseState, type CustomerAgeing, type OpenItem, type PromiseState, type Statement } from "./rules";
 import { customerFollowUps } from "./schema";
 
 // Recovery read models. What a customer owes always comes from app.receivables_open (Step 32),
@@ -228,6 +230,14 @@ export async function getCustomerStatement(ctx: TenantContext, customerId: strin
       ),
       open: open.map(openItem),
     };
+  });
+}
+
+/** Today, this month and this fiscal year (from July while none has begun), as periods for a customer's ledger. */
+export async function getLedgerPeriods(ctx: TenantContext, today: string): Promise<ReturnType<typeof ledgerPeriods>> {
+  return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
+    const [opened] = await tx.select({ yearStart: fiscalPeriods.yearStart }).from(fiscalPeriods).where(and(eq(fiscalPeriods.tenantId, ctx.tenantId), lte(fiscalPeriods.yearStart, today))).limit(1);
+    return ledgerPeriods(today, opened ? await selectYearStart(tx, ctx.tenantId, today) : julyStart(today));
   });
 }
 

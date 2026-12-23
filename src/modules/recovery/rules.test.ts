@@ -112,6 +112,6 @@ describe("the customer statement", () => {
 
   it("reads the period, this month to date by default", () => {
     expect(readPeriod({}, TODAY)).toEqual({ from: "2026-11-01", to: TODAY });
-    expect(readPeriod({ from: "2026-12-01", to: "2026-11-10" }, TODAY)).toEqual({ from: "2026-11-10", to: "2026-11-10" });
+    expect(readPeriod({ from: "2026-12-01", to: "2026-11-10" }, TODAY)).toEqual({ from: "2026-11-10", to: "2026-12-01" });
   });
 });

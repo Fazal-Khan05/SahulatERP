@@ -1,4 +1,4 @@
-# Logins and permissions, person by person (Round 2, `permissions`, migration 0059)
+# Logins and permissions, person by person (Round 2, `permissions`, migration 0060)
 
 ## The design (settled before the database part was written)
 
@@ -144,14 +144,9 @@ manager would then be a sales manager with a region and the tick.
 
 `areas.db.test.ts` fails with the name of whatever was forgotten in 1 to 5.
 
-**The customer documents branch (PR 72)** was tried on a copy of the database with this migration in
-place. The test named the table and the functions. With `guard_table('delivery_receipts',
-'{sales}', '{sales}')`, `guard_function` for `attach_delivery_receipt` and `remove_delivery_receipt`
-(`'{sales}'`, `'edit'`), a line for `delivery_receipts` giving `'{sales}'` in `app.file_areas()`, `sales`
-added to `app.file_upload_areas()`, and `delivery_receipt` beside the sales words in
-`app.audit_areas()`, only its five yes-or-no functions about a file's name are
-left, and those belong on the test's list of exceptions with their reason: the policies on the files
-decide, and those ask the area already.
+**The signed delivery receipts** (`0059_delivery_receipts`, merged before this) are in: the table, its
+two functions, its rows in the activity log and its photos belong to *Sales*. They were the first
+trial of the steps above, and the test named each one that was missing.
 
 ## The security review
 
@@ -164,6 +159,10 @@ with Purchases; an invitation possible without its row in the log; and two owner
 
 ## Limits, and what is left
 
+- **Not checked before the merge**: storing and opening a real file (an expense receipt, a signed
+  delivery photo, a company file) as a person with choices of their own. The local database has no
+  file store, so only its rules were tested, in the database. Try one on the live site after the
+  migration, together with the whole browser suite.
 - The migration must be on the database before this version of the app runs. The old version of the
   app works on the new database, except that inviting someone gives an error until the new version
   is up: invitations are now made only through the function that writes the log.

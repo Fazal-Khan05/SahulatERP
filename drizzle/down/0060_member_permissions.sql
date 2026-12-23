@@ -1,4 +1,4 @@
--- Reverses drizzle/0059_member_permissions.sql. Never run automatically. Run it by hand, as postgres,
+-- Reverses drizzle/0060_member_permissions.sql. Never run automatically. Run it by hand, as postgres,
 -- only after showing it to the founder and getting a yes. Put the earlier app back first.
 --
 -- It forgets every choice made on the Permissions screen: each person has again everything their
@@ -82,6 +82,6 @@ ALTER TABLE public.invitations DROP CONSTRAINT invitations_owner_has_everything;
 ALTER TABLE public.memberships DROP COLUMN may_invite;
 ALTER TABLE public.memberships DROP COLUMN area_limits;
 ALTER TABLE public.invitations DROP COLUMN area_limits;
--- The row drizzle-kit wrote for 0059_member_permissions (its "when" in drizzle/meta/_journal.json).
-DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1798041551431;
+-- The row drizzle-kit wrote for 0060_member_permissions (its "when" in drizzle/meta/_journal.json).
+DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1798047184174;
 COMMIT;

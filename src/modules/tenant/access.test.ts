@@ -55,6 +55,7 @@ let receiptId: string;
 let orderId: string;
 let expenseFile: string;
 let companyFile: string;
+let deliveryFile: string;
 
 const run = <T>(who: TenantContext, statement: ReturnType<typeof sql>) => withTenant(who.userId, who.tenantId, async (tx) => (await tx.execute(statement)) as unknown as T[]);
 async function codeOf(who: TenantContext, statement: ReturnType<typeof sql>): Promise<string | undefined> {
@@ -136,11 +137,12 @@ describe.skipIf(!hasDb)("one person's own permissions", () => {
     const { id: journal } = await saveDraft(accountant, null, { date: DAY, memo: "Capital", branchId: "", lines: [{ accountId: await account("5320"), description: "", debit: "500", credit: "" }, { accountId: await account("3100"), description: "", debit: "", credit: "500" }] });
     await postManualJournal(accountant, journal);
 
-    // A receipt of that expense, and a file of the company's own.
-    const files = [randomUUID(), randomUUID()];
-    [expenseFile, companyFile] = files;
+    // A receipt of that expense, a file of the company's own, and the signed receipt of a sale.
+    const files = [randomUUID(), randomUUID(), randomUUID()];
+    [expenseFile, companyFile, deliveryFile] = files;
     await admin`insert into public.files ${admin(files.map((id) => ({ id, tenant_id: tenantA, storage_key: `${tenantA}/${id}`, name: "x.pdf", content_type: "application/pdf", size_bytes: 10, status: "stored", stored_at: new Date(), created_by: owner.userId })))}`;
     await admin`insert into public.expense_receipts (tenant_id, expense_id, file_id, created_by) values (${tenantA}, ${expense.id}, ${expenseFile}, ${owner.userId})`;
+    await admin`insert into public.delivery_receipts (tenant_id, document_id, file_id, created_by) select ${tenantA}, d.id, ${deliveryFile}, ${owner.userId} from public.sales_documents d where d.tenant_id = ${tenantA}`;
   }, 240_000);
 
   // Every test starts from people with no choices of their own.
@@ -223,22 +225,28 @@ describe.skipIf(!hasDb)("one person's own permissions", () => {
         await tx`select set_config('request.jwt.claim.sub', ${who.userId}, true)`;
         return (await tx<{ ok: boolean }[]>`select app.storage_may(${name}, ${need}) as ok`)[0].ok;
       });
-    const [receipt, company] = [`${tenantA}/${expenseFile}`, `${tenantA}/${companyFile}`];
-    expect(await seen(auditor)).toEqual([expenseFile, companyFile].sort());
+    const [receipt, company, delivery] = [expenseFile, companyFile, deliveryFile].map((id) => `${tenantA}/${id}`);
+    expect(await seen(auditor)).toEqual([expenseFile, companyFile, deliveryFile].sort());
     expect(await seen(accountant)).toEqual([expenseFile]);
+    await give(auditor, { sales: "none" });
+    expect(await seen(auditor)).toEqual([expenseFile, companyFile].sort());
+    expect([await store(auditor, delivery, "view"), await store(auditor, receipt, "view")]).toEqual([false, true]);
+    expect(await count(auditor, "delivery_receipts")).toBe(0);
     await give(auditor, { cash_bank: "none" });
-    expect(await seen(auditor)).toEqual([companyFile]);
+    expect(await seen(auditor)).toEqual([companyFile, deliveryFile].sort());
     expect([await store(auditor, receipt, "view"), await store(auditor, company, "view")]).toEqual([false, true]);
     await give(auditor, { settings: "none" });
-    expect(await seen(auditor)).toEqual([expenseFile]);
+    expect(await seen(auditor)).toEqual([expenseFile, deliveryFile].sort());
     expect([await store(auditor, receipt, "view"), await store(auditor, company, "view")]).toEqual([true, false]);
-    // Bringing a file: with Cash and bank to edit, not to view.
+    // Bringing a file: with Cash and bank or Sales to edit, not to view.
     const bring = (id: string) => sql`insert into public.files (id, tenant_id, storage_key, name, content_type, size_bytes, created_by) values (${id}::uuid, ${tenantA}, ${`${tenantA}/${id}`}, 'r.pdf', 'application/pdf', 10, ${accountant.userId})`;
     await give(accountant, { sales: "none" });
     expect(await codeOf(accountant, bring(randomUUID()))).toBeUndefined();
     expect(await store(accountant, `${tenantA}/${randomUUID()}`, "edit")).toBe(true);
-    await give(accountant, { cash_bank: "view" });
+    await give(accountant, { cash_bank: "view", sales: "view" });
     expect(await codeOf(accountant, bring(randomUUID()))).toBe("42501");
+    expect(await codeOf(accountant, sql`select app.attach_delivery_receipt(${NOWHERE}::uuid, ${NOWHERE}::uuid)`)).toBe("42501");
+    expect(await codeOf(accountant, sql`select app.remove_delivery_receipt(${NOWHERE}::uuid, ${NOWHERE}::uuid)`)).toBe("42501");
     expect(await store(accountant, `${tenantA}/${randomUUID()}`, "edit")).toBe(false);
     // Another company's file, and no company's.
     expect(await store(ownerB, receipt, "view")).toBe(false);

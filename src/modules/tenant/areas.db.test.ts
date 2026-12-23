@@ -64,11 +64,16 @@ const OPEN_FUNCTIONS: Record<string, string> = {
   ledger_in_reach: "the question itself, for the ledger's accounts",
   receipt_file_visible: "asked by a policy of files, beside the area policy",
   receipt_file_out_of_reach: "asked by a policy of files; it only takes away",
+  delivery_file_visible: "asked by a policy of files, beside the area policy",
+  delivery_file_out_of_reach: "asked by a policy of files; it only takes away",
   storage_may: "the question itself, for the file store",
   storage_role: "asked by policies of the file store, beside its area policies",
   storage_receipt_reader: "asked by a policy of the file store, beside its area policy",
   storage_receipt_writer: "asked by a policy of the file store, beside its area policy",
   storage_receipt_out_of_reach: "asked by a policy of the file store; it only takes away",
+  storage_delivery_reader: "asked by a policy of the file store, beside its area policy",
+  storage_delivery_writer: "asked by a policy of the file store, beside its area policy",
+  storage_delivery_out_of_reach: "asked by a policy of the file store; it only takes away",
 };
 
 /** The check as app.guard_function() writes it: the first thing the function does. */

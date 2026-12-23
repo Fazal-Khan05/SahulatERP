@@ -196,7 +196,8 @@ describe.skipIf(!hasDb)("what a company prints on its documents", () => {
     expect(await previous(third)).toBeNull();
     await updatePrintSettings(as.owner, FORM);
     expect(await previous(third)).toBe("1100.00");
-  });
+    // Seven invoices, each several trips to the database: over two minutes on the hosted one.
+  }, 300_000);
 
   it("leaves the balance out for a walk-in buyer", async () => {
     const sale = await postCounterSale(as.owner, { clientKey: randomUUID(), date: "2026-11-16", buyerName: "Walk-in", buyerPhone: "", warehouseId: warehouse, accountId: cash, method: "cash", lines: [{ itemId: pad, quantity: "1", unitId: "", unitPrice: "", discountPercent: "", description: "" }] } as unknown as Parameters<typeof postCounterSale>[1]);

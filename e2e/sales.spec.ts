@@ -126,7 +126,7 @@ test("a salesperson's order over the credit limit waits for the owner", async ({
 
 test("the owner finds the order in the inbox and approves it with a reason", async ({ page }) => {
   await signIn(page, owner);
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Needs attention" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Approvals" }).click();
   await page.getByRole("link", { name: "Approve or send back: sales order for Khan Autos" }).click();
   await expect(page).toHaveURL(new RegExp(`/sales/${heldOrder}$`));
 
@@ -148,7 +148,7 @@ test("the owner finds the order in the inbox and approves it with a reason", asy
     before: { creditLimit: "50000.0000", owed: "0.0000", otherOrders: "1890.0000" },
     after: { orderTotal: "55000.0000", over: "6890.0000", reason: "Cheque for 20,000 arrives on Monday" },
   });
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Needs attention" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Approvals" }).click();
   await expect(page).toHaveURL(/\/inbox$/);
   await expect(page.getByText("Nothing needs your attention.").filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Approve or send back/ }).filter({ visible: true })).toHaveCount(0);

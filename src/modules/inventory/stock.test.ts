@@ -264,7 +264,7 @@ describe.skipIf(!hasDb)("stock transfers, adjustments, opening stock and counts"
     await adjust("lost", take("TB-5", "10.0001"));
     // More than the warehouse holds never leaves it.
     const over = await saveAdjustmentDraft(as.owner, "adjustment", null, { ...head, reason: "lost", lines: [take("GR-3", "6")] });
-    await expect(postAdjustment(as.owner, over.id)).rejects.toThrow("There is not enough in stock for this stock adjustment.");
+    await expect(postAdjustment(as.owner, over.id)).rejects.toThrow("There is not enough in stock for this inventory adjustment.");
     await discardAdjustment(as.owner, over.id);
     // A date with no fiscal period is refused, and nothing is kept of the attempt: no number is lost.
     const early = await saveAdjustmentDraft(as.owner, "adjustment", null, { date: "2025-01-05", warehouseId: mainWarehouse, reason: "lost", lines: [take("GR-3", "1")] });
@@ -272,7 +272,7 @@ describe.skipIf(!hasDb)("stock transfers, adjustments, opening stock and counts"
     await discardAdjustment(as.owner, early.id);
 
     // The warehouse does not read adjustments, on the screen or in the database.
-    await expect(getStockAdjustment(as.warehouse_manager, id)).rejects.toThrow("Only an owner, an accountant or an auditor can see stock adjustments.");
+    await expect(getStockAdjustment(as.warehouse_manager, id)).rejects.toThrow("Only an owner, an accountant or an auditor can see inventory adjustments.");
     const seen = await withTenant(as.warehouse_manager.userId, tenantA, (tx) => tx.execute(sql`select (select count(*)::int from public.stock_adjustments) as documents, (select count(*)::int from public.stock_adjustment_lines) as lines`));
     expect(seen[0]).toEqual({ documents: 0, lines: 0 });
     expect(await booksAgree()).toEqual({ ledger: "11890.00", balances: "11890.00", moves: "11890.00" });
@@ -300,7 +300,7 @@ describe.skipIf(!hasDb)("stock transfers, adjustments, opening stock and counts"
     // The warehouse marks it finished. It cannot post it, and a finished sheet is closed.
     await expect(postSeen(as.owner, id)).rejects.toThrow("Mark the count finished before posting it.");
     await submitCount(as.warehouse_manager, id);
-    await expect(postSeen(as.warehouse_manager, id)).rejects.toThrow("Only an owner or an accountant can post a stock count.");
+    await expect(postSeen(as.warehouse_manager, id)).rejects.toThrow("Only an owner or an accountant can post an inventory count.");
     expect(await codeOf(as.warehouse_manager, sql`select app.post_stock_count(${id}, (select updated_at from public.stock_counts where id = ${id}), true)`)).toBe("42501");
     await expect(saveCounts(as.warehouse_manager, id, { date: D, lines: [{ lineId: line("HL-1"), counted: "5" }] })).rejects.toThrow("This count is finished and cannot be changed.");
     expect(await codeOf(as.warehouse_manager, sql`update public.stock_count_lines set counted_quantity = 5 where id = ${line("HL-1")} returning id`)).toBeUndefined();
@@ -466,7 +466,7 @@ describe.skipIf(!hasDb)("stock transfers, adjustments, opening stock and counts"
     const onHand = await listStockOnHand(as.sales_manager);
     expect(onHand.rows.every((row) => row.quantity.gt(0))).toBe(true);
     expect(await listStockOnHand(keeper).then((found) => [...new Set(found.rows.map((row) => row.warehouse))])).toEqual(["North store"]);
-    await expect(listStockOnHand(as.salesperson)).rejects.toThrow("Your role does not include stock.");
+    await expect(listStockOnHand(as.salesperson)).rejects.toThrow("Your role does not include inventory.");
   });
 
   it("dates opening stock on the day the books opened, once the opening balances are posted", async () => {

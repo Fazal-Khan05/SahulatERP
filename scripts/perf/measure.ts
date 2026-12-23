@@ -9,6 +9,8 @@ import { listDailyExpenses } from "@/modules/daily-expenses/queries";
 import { listAllPurchases, listAllSales } from "@/modules/document-lists/queries";
 import { listMoneyInOut } from "@/modules/money-in-out/queries";
 import { listRuns } from "@/modules/payroll-runs/queries";
+import { getProductSummary, listProductSales } from "@/modules/product-summary/queries";
+import { readListFilter, readProductFilter } from "@/modules/product-summary/rules";
 import { getSalesReport } from "@/modules/sales-reports/queries";
 import { SALES_REPORTS, type SalesReportKey } from "@/modules/sales-reports/rules";
 import { getCompanySetup } from "@/modules/setup/queries";
@@ -30,6 +32,7 @@ import { getGrni, getOrderChoices, listOrders, listOrdersToReceive, listReceipts
 import { findCustomers, listCheques, listReceipts } from "@/modules/receipts/queries";
 import { getBalanceSummary } from "@/modules/recovery/balance-queries";
 import { LATE, NONE, readBalanceFilter } from "@/modules/recovery/balance-rules";
+import { SCREEN_LIMIT, getPaymentsReceived } from "@/modules/payments-received/queries";
 import { getCustomerRecovery, getCustomerStatement, listCustomerAgeing, listFollowUpsDue, listPromises, listRecoveryMarks } from "@/modules/recovery/queries";
 import { getBalanceSheet, getCashFlow, getGeneralLedger, getOwnerFigures, getProfitAndLoss, getTrialBalance, LEDGER_FILE, listLedgerAccounts } from "@/modules/reports/queries";
 import { getCustomerCredit, getSalesDocument, listOrdersOnHold, listOrdersToDeliver, listSalesDocuments, searchCustomers, searchItems } from "@/modules/sales/queries";
@@ -174,9 +177,22 @@ export async function measurePerf(): Promise<string[]> {
       await time("Sales reports", `${report}, the year`, (ctx) => getSalesReport(ctx, report, { ...year, branchId: null }));
     }
 
+    // ── The product summary: every product, and the most sold one each way it is shown ────────
+    const dates = { yearStart: first, today };
+    for (const [by, period] of [["daily", month], ["monthly", year], ["yearly", year]] as const) {
+      for (const view of ["sales", "customers"]) await time("Product summary", `one product, ${by}, ${view}`, (ctx) => getProductSummary(ctx, readProductFilter({ item, by, view, ...period }, dates)!, first));
+    }
+    await time("Product summary", "one product, the year, as a file", (ctx) => getProductSummary(ctx, readProductFilter({ item, by: "daily", ...year }, dates)!, first, null));
+    await time("Product summary", "every product", (ctx) => listProductSales(ctx, readListFilter({}), dates));
+
     // ── Money in, and recovery ────────────────────────────────────────────────────────────────
     await time("Receipts", "list", (ctx) => listReceipts(ctx));
     await time("Receipts", "cheques, all", (ctx) => listCheques(ctx, true));
+    const received = { branchId: null, method: null, search: "", open: null };
+    await time("Receipts", "payments received by day, the month", async (ctx) => (await getPaymentsReceived(ctx, { ...received, ...month, view: "day" }, SCREEN_LIMIT)).table);
+    for (const view of ["month", "year", "customer"] as const) await time("Receipts", `payments received by ${view}, the year`, async (ctx) => (await getPaymentsReceived(ctx, { ...received, ...year, view }, SCREEN_LIMIT)).table);
+    await time("Receipts", "payments received, one year opened", async (ctx) => (await getPaymentsReceived(ctx, { ...received, ...year, view: "year", open: "2026-07-01" }, SCREEN_LIMIT)).table);
+    await time("Receipts", "payments received by customer, searching", async (ctx) => (await getPaymentsReceived(ctx, { ...received, ...year, view: "customer", search: "trad" }, SCREEN_LIMIT)).table);
     await time("Receipts", "picker: customers", (ctx) => findCustomers(ctx, "trad"));
     await time("Receipts", "refunds to customers", (ctx) => listCustomerRefunds(ctx));
     await time("Receipts", "bad debts written off", (ctx) => listWriteOffs(ctx));

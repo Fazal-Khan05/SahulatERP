@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { PageLoading } from "@/components/page-loading";
 import { TransferScreen } from "../../_parts/screens";
 
-export const metadata: Metadata = { title: "Stock transfer" };
+export const metadata: Metadata = { title: "Inventory transfer" };
 
 export default function TransferPage({ params, searchParams }: PageProps<"/stock/transfers/[id]">) {
   return (

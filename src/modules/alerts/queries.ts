@@ -5,7 +5,7 @@ import { withTenant, type Tx } from "@/db";
 import type { ModuleState, TenantContext } from "@/modules/tenant/rules";
 import { ALERT_KEYS, alertKeysFor, BILL_DAYS, BROKEN_PROMISE_DAYS, DRAFT_DAYS, lineFor, type AlertCounts, type AlertKey, type AlertLine } from "./rules";
 
-// What Home's "Needs attention" counts. Read-only: nothing is stored. Each line is one query,
+// What Home's "Approvals and alerts" counts. Read-only: nothing is stored. Each line is one query,
 // and all of them run in one transaction on one connection, so the page costs one trip to the
 // database per line at most, sent together.
 //
@@ -121,7 +121,7 @@ const RUN: { [K in AlertKey]: Run<K> } = {
 };
 
 /**
- * Everything on Home's "Needs attention" for this member, in the order of ALERT_KEYS, each with
+ * Everything on Home's "Approvals and alerts" for this member, in the order of ALERT_KEYS, each with
  * a count and a link. Lines with nothing to show are left out; a role that reads none of them
  * gets an empty list without the database being asked.
  */

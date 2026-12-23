@@ -41,7 +41,7 @@ async function CountSheet({ params }: { params: Promise<{ id: string }> }) {
         <PrintButton />
       </div>
       <PrintHeader companyName={session.tenantName} productName={session.branding.productName} logoUrl={session.branding.logoUrl} />
-      <h1 className="mt-6 text-xl font-bold">Stock count sheet{count.number ? ` ${count.number}` : ""}</h1>
+      <h1 className="mt-6 text-xl font-bold">Inventory count sheet{count.number ? ` ${count.number}` : ""}</h1>
       <p className="mb-4 text-sm text-muted-foreground" data-testid="sheet-head">
         {count.warehouse}, {formatIsoDate(count.date)}
         {count.note ? `. ${count.note}` : ""}

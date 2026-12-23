@@ -65,10 +65,10 @@ test("an owner brings in opening stock, by hand and from a file", async ({ page 
   mainName = main.name;
   await sql`insert into public.warehouses (tenant_id, branch_id, name, created_by) values (${tenantId}, ${main.branch_id}, 'City store', ${owner.id})`;
 
-  await rail(page).getByRole("link", { name: "Stock", exact: true }).click();
+  await rail(page).getByRole("link", { name: "Inventory", exact: true }).click();
   await expect(page).toHaveURL(/\/stock$/);
   await expect(page.getByText("Nothing is in stock yet.")).toBeVisible();
-  await page.getByRole("navigation", { name: "Stock" }).getByRole("link", { name: "Adjustments and opening stock" }).click();
+  await page.getByRole("navigation", { name: "Inventory" }).getByRole("link", { name: "Adjustments and opening stock" }).click();
   await expect(page.getByText("No adjustments or opening stock yet.")).toBeVisible();
   await page.getByRole("link", { name: "Enter opening stock" }).click();
   await expect(page.getByRole("heading", { name: "Opening stock", exact: true })).toBeVisible();
@@ -104,13 +104,13 @@ test("an owner brings in opening stock, by hand and from a file", async ({ page 
   await expect(page.getByRole("heading", { name: "SA-2627-00002" })).toBeVisible();
   expect(await stock("GR-3", "City store")).toBe("40 worth 500");
 
-  // What the warehouses hold, and the way there for an accountant, whose menu has no Stock entry.
+  // What the warehouses hold, and the way there for an accountant, whose menu has no Inventory entry.
   await page.goto("/stock");
   const onHand = page.getByRole("table", { name: "Stock on hand" });
   await expect(onHand.locator("tbody tr")).toHaveCount(3);
   await expect(onHand.locator("tbody tr").filter({ hasText: "HL-1" })).toContainText("10");
   await page.goto("/reports");
-  await expect(page.getByRole("list", { name: "Stock" }).getByRole("link", { name: "Stock on hand" })).toHaveAttribute("href", "/stock");
+  await expect(page.getByRole("list", { name: "Inventory" }).getByRole("link", { name: "Stock on hand" })).toHaveAttribute("href", "/stock");
 });
 
 test("the warehouse transfers stock and counts the shelves, without seeing what stock costs", async ({ page }) => {
@@ -135,12 +135,12 @@ test("the warehouse transfers stock and counts the shelves, without seeing what 
 
   // Adjustments are not the warehouse's: no way in from the stock screens, and none by the address.
   await page.goto("/stock");
-  await expect(page.getByRole("navigation", { name: "Stock" }).getByRole("link", { name: "Adjustments and opening stock" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Inventory" }).getByRole("link", { name: "Adjustments and opening stock" })).toHaveCount(0);
   await page.goto("/stock/adjustments");
-  await expect(page.getByText("Only an owner, an accountant or an auditor can see stock adjustments.")).toBeVisible();
+  await expect(page.getByText("Only an owner, an accountant or an auditor can see inventory adjustments.")).toBeVisible();
 
   // The count: a sheet of what the books say the warehouse holds, without the figures.
-  await rail(page).getByRole("link", { name: "Stock count", exact: true }).click();
+  await rail(page).getByRole("link", { name: "Inventory count", exact: true }).click();
   await expect(page).toHaveURL(/\/stock\/counts$/);
   await page.getByLabel("Warehouse to count").selectOption({ label: mainName });
   await page.getByRole("button", { name: "Start count" }).click();
@@ -160,7 +160,7 @@ test("the warehouse transfers stock and counts the shelves, without seeing what 
 
   // The sheet for the shelves, on the company's letterhead, without what the books say.
   await page.goto(`/print/stock-count/${countUrl.split("/").pop()}`);
-  await expect(page.getByRole("heading", { name: "Stock count sheet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inventory count sheet" })).toBeVisible();
   await expect(page.getByTestId("print-header")).toBeVisible();
   await expect(page.getByRole("table", { name: "Count sheet" }).locator("tbody tr").filter({ hasText: "HL-1" })).toHaveCount(1);
 });
@@ -168,7 +168,7 @@ test("the warehouse transfers stock and counts the shelves, without seeing what 
 test("the owner posts the count's differences to the stock adjustments account", async ({ page }) => {
   await signIn(page, owner);
   await page.goto("/inbox");
-  await page.getByRole("list", { name: "Waiting on you" }).getByRole("link", { name: `Post or send back: stock count of ${mainName}` }).click();
+  await page.getByRole("list", { name: "Waiting on you" }).getByRole("link", { name: `Post or send back: inventory count of ${mainName}` }).click();
   await expect(page).toHaveURL(new RegExp(`${countUrl}$`));
   const sheet = shown(page.getByRole("table", { name: "Count sheet" }));
   await expect(sheet.locator("tbody tr").filter({ hasText: "HL-1" })).toContainText("-1");

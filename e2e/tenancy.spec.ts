@@ -183,7 +183,7 @@ test("the switcher moves between the user's own companies and ignores a forged c
   await expect(page.getByTestId("company-name")).toHaveText(ALPHA_TWO);
   // A new company lands on the setup wizard; this test starts from Home, on a fresh page.
   await page.goto("/");
-  // Home streams its Needs attention card; against a far-away database it can still be loading
+  // Home streams its Approvals and alerts card; against a far-away database it can still be loading
   // when Switch reloads the page, which the browser reports as an aborted stream. Wait for it.
   await expect(page.getByText("Reading what is waiting…")).toHaveCount(0);
 

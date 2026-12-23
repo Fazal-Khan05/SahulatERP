@@ -46,7 +46,7 @@ describe("lineFor", () => {
     expect(lineFor("overdue", { count: 1, amount: new Decimal(10) })?.title).toBe("1 customer is past due");
     expect(lineFor("promises", { dueToday: 2, broken: 1 })).toMatchObject({ count: 3, detail: "2 due today, 1 broken", href: "/recovery/follow-ups" });
     expect(lineFor("bills", { overdue: 1, soon: 2, amount: new Decimal(900) })).toMatchObject({ count: 3, detail: "1 overdue, 2 due within 7 days; 900.00 to pay" });
-    expect(lineFor("draft-counts", { count: 2 })?.title).toBe("2 draft stock counts are over 7 days old");
+    expect(lineFor("draft-counts", { count: 2 })?.title).toBe("2 draft inventory counts are over 7 days old");
     expect(lineFor("cheques", { count: 1, amount: new Decimal(5000) })?.href).toBe("/receipts/cheques");
   });
 });

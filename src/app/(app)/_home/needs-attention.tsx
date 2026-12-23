@@ -30,7 +30,7 @@ const LOOK: Record<AlertKey, { icon: LucideIcon; tile: string }> = {
   "draft-counts": { icon: ClipboardCheck, tile: "bg-cyan-50 text-cyan-700" },
 };
 
-// Home's "Needs attention": what waits on this person, each line with a count and a link. Read
+// Home's "Approvals and alerts": what waits on this person, each line with a count and a link. Read
 // from the books each time, nothing stored; the same list that "Open the list" leads to is the
 // inbox, which also holds the things to approve or post.
 export async function NeedsAttention({ session }: { session: TenantSession }) {
@@ -43,7 +43,7 @@ export async function NeedsAttention({ session }: { session: TenantSession }) {
   }
   const urgent = lines?.some((line) => line.urgent) ?? false;
   return (
-    <Card title="Needs attention">
+    <Card title="Approvals and alerts">
       {lines !== null && lines.length > 0 ? (
         <span
           className={`absolute top-5 right-[22px] inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold max-sm:right-4 ${urgent ? "bg-rose-50 text-rose-700" : "bg-accent text-ink"}`}
@@ -57,7 +57,7 @@ export async function NeedsAttention({ session }: { session: TenantSession }) {
       ) : lines.length === 0 ? (
         <Empty>Nothing needs your attention.</Empty>
       ) : (
-        <ul aria-label="Needs attention" className="flex flex-col gap-2 text-sm">
+        <ul aria-label="Approvals and alerts" className="flex flex-col gap-2 text-sm">
           {lines.map((line) => {
             const look = LOOK[line.key];
             const Icon = look?.icon ?? ReceiptText;

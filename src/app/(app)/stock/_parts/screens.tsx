@@ -68,7 +68,7 @@ const SECTIONS: readonly { href: string; label: string; permission: Permission }
   { href: "/stock", label: "Stock on hand", permission: "stock.read" },
   { href: "/stock/transfers", label: "Transfers", permission: "stock_transfer.read" },
   { href: "/stock/adjustments", label: "Adjustments and opening stock", permission: "stock_adjustment.read" },
-  { href: "/stock/counts", label: "Stock counts", permission: "stock_count.read" },
+  { href: "/stock/counts", label: "Inventory counts", permission: "stock_count.read" },
 ];
 
 /** The stock screens this role may open, as a row of links above each of them. */
@@ -76,7 +76,7 @@ function Sections({ session, current }: { session: TenantSession; current: strin
   const open = SECTIONS.filter((section) => can(session.role, section.permission));
   if (open.length < 2) return null;
   return (
-    <nav aria-label="Stock" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 border-b pb-2 text-sm">
+    <nav aria-label="Inventory" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 border-b pb-2 text-sm">
       {open.map((section) =>
         section.href === current ? (
           <span key={section.href} aria-current="page" className="font-semibold">
@@ -108,14 +108,14 @@ const plain = (value: { toFixed(): string } | null) => (value === null ? "" : va
 
 export async function StockScreen({ searchParams }: { searchParams: Promise<{ warehouse?: string | string[]; q?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "stock.read") || !session.modules.inventory) return <Refused title="Stock">Your role does not include stock.</Refused>;
+  if (!can(session.role, "stock.read") || !session.modules.inventory) return <Refused title="Inventory">Your role does not include inventory.</Refused>;
   const query = await searchParams;
   const warehouseId = typeof query.warehouse === "string" ? query.warehouse : "";
   const search = typeof query.q === "string" ? query.q.slice(0, 80) : "";
   const [warehouses, { rows, more }] = await Promise.all([listWarehouses(session), listStockOnHand(session, { warehouseId, search })]);
   return (
     <>
-      <PageHead title="Stock" sub="What each warehouse holds now, in each item's own unit." />
+      <PageHead title="Inventory" sub="What each warehouse holds now, in each item's own unit." />
       <Sections session={session} current="/stock" />
       <form method="get" className="mb-4 flex max-w-3xl flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">
@@ -173,15 +173,15 @@ export async function StockScreen({ searchParams }: { searchParams: Promise<{ wa
 
 // ── transfers ───────────────────────────────────────────────────────────────────────────────────
 
-const NO_TRANSFERS = "Your role does not include stock transfers.";
+const NO_TRANSFERS = "Your role does not include inventory transfers.";
 
 export async function TransfersScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "stock_transfer.read") || !session.modules.inventory) return <Refused title="Stock transfers">{NO_TRANSFERS}</Refused>;
+  if (!can(session.role, "stock_transfer.read") || !session.modules.inventory) return <Refused title="Inventory transfers">{NO_TRANSFERS}</Refused>;
   const { rows, more } = await listStockTransfers(session);
   return (
     <>
-      <PageHead title="Stock transfers" sub="Goods moved from one warehouse to another." />
+      <PageHead title="Inventory transfers" sub="Goods moved from one warehouse to another." />
       <Sections session={session} current="/stock/transfers" />
       {can(session.role, "stock_transfer.manage") ? (
         <p className="mb-4">
@@ -195,7 +195,7 @@ export async function TransfersScreen() {
           <Empty>No transfers yet.</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table aria-label="Stock transfers" className="w-full min-w-[560px] text-left text-sm">
+            <table aria-label="Inventory transfers" className="w-full min-w-[560px] text-left text-sm">
               <thead className="border-b text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-4 font-medium">Number</th>
@@ -249,7 +249,7 @@ export async function NewTransferScreen() {
   const choices = await lineChoices(session);
   return (
     <>
-      <Back href="/stock/transfers" label="Stock transfers" />
+      <Back href="/stock/transfers" label="Inventory transfers" />
       <PageHead title="New transfer" sub="The goods are in the other warehouse as soon as the transfer is posted. Both warehouses belong to the same branch; to another branch, use Send to another branch on the transfers page." />
       {choices.warehouses.length < 2 ? (
         <NeedsTwoWarehouses />
@@ -264,12 +264,12 @@ export async function NewTransferScreen() {
 
 export async function TransferScreen({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ refused?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "stock_transfer.read") || !session.modules.inventory) return <Refused title="Stock transfer">{NO_TRANSFERS}</Refused>;
+  if (!can(session.role, "stock_transfer.read") || !session.modules.inventory) return <Refused title="Inventory transfer">{NO_TRANSFERS}</Refused>;
   const [{ id }, { refused }] = await Promise.all([params, searchParams]);
   const transfer = await getStockTransfer(session, id);
   if (!transfer) notFound();
   const loadedAt = transfer.updatedAt.toISOString();
-  const back = <Back href="/stock/transfers" label="Stock transfers" />;
+  const back = <Back href="/stock/transfers" label="Inventory transfers" />;
 
   if (transfer.status === "draft" && can(session.role, "stock_transfer.manage")) {
     const choices = await lineChoices(session);
@@ -354,12 +354,12 @@ export async function TransferScreen({ params, searchParams }: { params: Promise
 
 // ── adjustments and opening stock ───────────────────────────────────────────────────────────────
 
-const NO_ADJUSTMENTS = "Only an owner, an accountant or an auditor can see stock adjustments.";
+const NO_ADJUSTMENTS = "Only an owner, an accountant or an auditor can see inventory adjustments.";
 const REASONS = ADJUSTMENT_REASONS.map((value) => ({ value, label: REASON_LABELS[value] }));
 
 export async function AdjustmentsScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "stock_adjustment.read") || !session.modules.inventory) return <Refused title="Stock adjustments">{NO_ADJUSTMENTS}</Refused>;
+  if (!can(session.role, "stock_adjustment.read") || !session.modules.inventory) return <Refused title="Inventory adjustments">{NO_ADJUSTMENTS}</Refused>;
   const { rows, more } = await listStockAdjustments(session);
   return (
     <>
@@ -461,7 +461,7 @@ export async function NewAdjustmentScreen({ searchParams }: { searchParams: Prom
 
 export async function AdjustmentScreen({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ refused?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "stock_adjustment.read") || !session.modules.inventory) return <Refused title="Stock adjustment">{NO_ADJUSTMENTS}</Refused>;
+  if (!can(session.role, "stock_adjustment.read") || !session.modules.inventory) return <Refused title="Inventory adjustment">{NO_ADJUSTMENTS}</Refused>;
   const [{ id }, { refused }] = await Promise.all([params, searchParams]);
   const adjustment = await getStockAdjustment(session, id);
   if (!adjustment) notFound();
@@ -571,15 +571,15 @@ export async function AdjustmentScreen({ params, searchParams }: { params: Promi
 
 // ── counts ──────────────────────────────────────────────────────────────────────────────────────
 
-const NO_COUNTS = "Your role does not include stock counts.";
+const NO_COUNTS = "Your role does not include inventory counts.";
 
 export async function CountsScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "stock_count.read") || !session.modules.inventory) return <Refused title="Stock counts">{NO_COUNTS}</Refused>;
+  if (!can(session.role, "stock_count.read") || !session.modules.inventory) return <Refused title="Inventory counts">{NO_COUNTS}</Refused>;
   const [{ rows, more }, warehouses] = await Promise.all([listStockCounts(session), can(session.role, "stock_count.manage") ? listWarehouses(session) : []]);
   return (
     <>
-      <PageHead title="Stock counts" sub="The shelves counted against the books. The warehouse counts; an owner or an accountant posts the differences." />
+      <PageHead title="Inventory counts" sub="The shelves counted against the books. The warehouse counts; an owner or an accountant posts the differences." />
       <Sections session={session} current="/stock/counts" />
       <div className="flex max-w-4xl flex-col gap-5">
         {can(session.role, "stock_count.manage") ? (
@@ -607,10 +607,10 @@ export async function CountsScreen() {
         ) : null}
         <Card>
           {rows.length === 0 ? (
-            <Empty>No stock counts yet.</Empty>
+            <Empty>No inventory counts yet.</Empty>
           ) : (
             <div className="overflow-x-auto">
-              <table aria-label="Stock counts" className="w-full min-w-[560px] text-left text-sm">
+              <table aria-label="Inventory counts" className="w-full min-w-[560px] text-left text-sm">
                 <thead className="border-b text-muted-foreground">
                   <tr>
                     <th className="py-2 pr-4 font-medium">Number</th>
@@ -698,14 +698,14 @@ function CountTable({ count, showMoved }: { count: StockCount; showMoved: boolea
 
 export async function CountScreen({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "stock_count.read") || !session.modules.inventory) return <Refused title="Stock count">{NO_COUNTS}</Refused>;
+  if (!can(session.role, "stock_count.read") || !session.modules.inventory) return <Refused title="Inventory count">{NO_COUNTS}</Refused>;
   const { id } = await params;
   const count = await getStockCount(session, id);
   if (!count) notFound();
   const loadedAt = count.updatedAt.toISOString();
   const manager = can(session.role, "stock_count.manage");
   const poster = can(session.role, "stock_count.post");
-  const back = <Back href="/stock/counts" label="Stock counts" />;
+  const back = <Back href="/stock/counts" label="Inventory counts" />;
   const head = (
     <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
       <dt className="text-muted-foreground">Warehouse</dt>

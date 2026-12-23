@@ -454,7 +454,8 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
   // it; so did a new transaction that borrowed that picture. Who is signed in can now be said
   // only in an ordinary transaction, where every statement sees the database as it is.
   it("lets nobody say who they are in a transaction that keeps an old picture of the database", async () => {
-    const direct = postgres(process.env.DATABASE_URL!, { max: 2 });
+    // As src/db/client.ts: the transaction pooler does not keep prepared statements.
+    const direct = postgres(process.env.DATABASE_URL!, { max: 2, prepare: false });
     try {
       for (const level of ["repeatable read", "serializable"] as const) {
         const refused = await direct.begin(`isolation level ${level}`, async (tx) => tx.savepoint((sp) => enterAs(sp, ownerA, tenantA)).then(() => "believed", (error: { code?: string; message?: string }) => `${error.code}: ${error.message}`));
@@ -484,7 +485,7 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
 
   it("believes who a transaction is only until that transaction ends", async () => {
     // One connection, so the second transaction is the same database session as the first.
-    const direct = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const direct = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
     try {
       const first = await direct.begin(async (tx) => {
         await enterAs(tx, ownerA, tenantA);
@@ -507,7 +508,7 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
 
   it("is not put off by rubbish a session left in the old settings", async () => {
     // A setting made for the whole session stays on a pooled connection for whoever comes next.
-    const direct = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const direct = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
     try {
       await direct`select set_config('app.user_id', 'not an id', false), set_config('app.tenant_id', 'x', false)`;
       const proven = await direct.begin(async (tx) => {
@@ -527,7 +528,7 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
   // wherever it came from: a row left by a transaction that was open while the migration went
   // in, say. (The row is written here as the owner of the database; the app's role cannot.)
   it("believes only what was proven, against a key that is still installed", async () => {
-    const direct = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const direct = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
     try {
       const [installed] = await admin<{ id: string }[]>`select id from app.identity_keys union all select id from app.identity_public_keys limit 1`;
       const seen = await direct.begin(async (tx) => {

@@ -151,8 +151,10 @@ describe.skipIf(!hasDb)("a person's own permissions reach every table and every 
       select c.relname, r.rolname from pg_class c, pg_roles r where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f') and r.rolname in ('anon', 'authenticated')
         and (has_any_column_privilege(r.rolname, c.oid, 'SELECT') or has_any_column_privilege(r.rolname, c.oid, 'INSERT') or has_any_column_privilege(r.rolname, c.oid, 'UPDATE') or has_table_privilege(r.rolname, c.oid, 'DELETE'))`;
     expect([...tables]).toEqual([]);
+    // Supabase keeps an event trigger's function here (rls_auto_enable). Nobody can call one of those.
     const outside = await admin`
       select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
+        and p.prorettype <> 'event_trigger'::regtype
         and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`;
     expect([...outside]).toEqual([]);
   });

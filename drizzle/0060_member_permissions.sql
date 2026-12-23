@@ -309,15 +309,14 @@ SELECT app.guard_rows('journal_lines', $$(SELECT CASE WHEN app.may('{accounts}':
 SELECT app.guard_rows('journals', $$(SELECT CASE WHEN app.may('{accounts}'::text[], 'view') THEN true END) IS NOT NULL OR EXISTS (SELECT 1 FROM public.journal_lines l WHERE l.tenant_id = journals.tenant_id AND l.journal_id = journals.id)$$, 'false');
 --> statement-breakpoint
 -- ── 4. Files ──────────────────────────────────────────────────────────────────────────────────
--- A file belongs to the area of what it is attached to. A later kind of file is added to these
--- two functions, and nowhere else.
+-- A file belongs to the area of what it is attached to; NULL while it is attached to nothing. A
+-- later kind of file is added to these two functions, and nowhere else.
 CREATE FUNCTION app.file_areas(p_tenant uuid, p_file uuid) RETURNS text[]
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
   AS $$
     SELECT CASE
       WHEN EXISTS (SELECT 1 FROM public.expense_receipts r WHERE r.tenant_id = p_tenant AND r.file_id = p_file) THEN '{cash_bank}'::text[]
       WHEN EXISTS (SELECT 1 FROM public.delivery_receipts r WHERE r.tenant_id = p_tenant AND r.file_id = p_file) THEN '{sales}'
-      ELSE '{settings}'::text[]
     END
   $$;
 --> statement-breakpoint
@@ -328,7 +327,12 @@ CREATE FUNCTION app.file_upload_areas() RETURNS text[]
 --> statement-breakpoint
 CREATE FUNCTION app.file_in_reach(p_tenant uuid, p_file uuid) RETURNS boolean
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
-  AS $$ SELECT p_tenant = app.tenant_id() AND app.may(app.file_areas(p_tenant, p_file), 'view') $$;
+  AS $$ SELECT p_tenant = app.tenant_id() AND app.may(coalesce(app.file_areas(p_tenant, p_file), '{settings}'), 'view') $$;
+--> statement-breakpoint
+-- On its way in: attached to nothing yet. Only then does having brought it show it to someone.
+CREATE FUNCTION app.file_is_loose(p_tenant uuid, p_file uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+  AS $$ SELECT p_tenant = app.tenant_id() AND app.file_areas(p_tenant, p_file) IS NULL $$;
 --> statement-breakpoint
 CREATE FUNCTION app.may_upload() RETURNS boolean
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
@@ -341,21 +345,21 @@ CREATE FUNCTION app.storage_may(p_name text, p_need text) RETURNS boolean
   AS $$
     SELECT coalesce(bool_or(
       m.area_limits IS NULL
-      OR ((p_need = 'edit' OR f.created_by = m.user_id) AND app.access_allows(m.role, m.area_limits, app.file_upload_areas(), 'edit'))
-      OR (p_need = 'view' AND app.access_allows(m.role, m.area_limits, app.file_areas(m.tenant_id, f.id), 'view'))), false)
+      OR ((p_need = 'edit' OR (f.created_by = m.user_id AND app.file_areas(m.tenant_id, f.id) IS NULL)) AND app.access_allows(m.role, m.area_limits, app.file_upload_areas(), 'edit'))
+      OR (p_need = 'view' AND app.access_allows(m.role, m.area_limits, coalesce(app.file_areas(m.tenant_id, f.id), '{settings}'), 'view'))), false)
     FROM public.memberships m
     LEFT JOIN public.files f ON f.tenant_id = m.tenant_id AND f.storage_key = p_name
     WHERE m.tenant_id::text = split_part(p_name, '/', 1) AND m.user_id = (SELECT auth.uid()) AND m.active
   $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION app.file_areas(uuid, uuid), app.file_upload_areas(), app.file_in_reach(uuid, uuid), app.may_upload(), app.storage_may(text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.file_areas(uuid, uuid), app.file_upload_areas(), app.file_in_reach(uuid, uuid), app.file_is_loose(uuid, uuid), app.may_upload(), app.storage_may(text, text) FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION app.file_in_reach(uuid, uuid), app.may_upload() TO app_runtime;
+GRANT EXECUTE ON FUNCTION app.file_in_reach(uuid, uuid), app.file_is_loose(uuid, uuid), app.may_upload() TO app_runtime;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.storage_may(text, text) TO authenticated;
 --> statement-breakpoint
 SELECT app.guard_rows('files',
-  $$(SELECT CASE WHEN app.unlimited() THEN true END) IS NOT NULL OR app.file_in_reach(tenant_id, id) OR (created_by = (SELECT app.current_user_id()) AND (SELECT app.may_upload()))$$,
+  $$(SELECT CASE WHEN app.unlimited() THEN true END) IS NOT NULL OR app.file_in_reach(tenant_id, id) OR (created_by = (SELECT app.current_user_id()) AND (SELECT app.may_upload()) AND app.file_is_loose(tenant_id, id))$$,
   $$(SELECT app.may_upload())$$);
 --> statement-breakpoint
 CREATE POLICY files_bucket_area_select ON storage.objects AS RESTRICTIVE FOR SELECT TO authenticated

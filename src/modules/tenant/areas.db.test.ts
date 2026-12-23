@@ -60,6 +60,7 @@ const OPEN_FUNCTIONS: Record<string, string> = {
   unlimited: "the question itself",
   may_upload: "the question itself, for files",
   file_in_reach: "the question itself, for one file",
+  file_is_loose: "yes or no: is this file attached to nothing yet",
   audit_in_reach: "the question itself, for one kind of row in the activity log",
   ledger_in_reach: "the question itself, for the ledger's accounts",
   receipt_file_visible: "asked by a policy of files, beside the area policy",
@@ -74,6 +75,15 @@ const OPEN_FUNCTIONS: Record<string, string> = {
   storage_delivery_reader: "asked by a policy of the file store, beside its area policy",
   storage_delivery_writer: "asked by a policy of the file store, beside its area policy",
   storage_delivery_out_of_reach: "asked by a policy of the file store; it only takes away",
+};
+
+/** Reads the memberships itself, is called by no one directly, and asks nothing: each with the reason. */
+const INNER_MEMBERSHIP_READERS: Record<string, string> = {
+  commission_after_document: "a trigger: works out commission when a document is posted, whoever posts it",
+  member_to_change: "inside change_member and the like, which only an owner gets through",
+  other_active_owner: "yes or no: is there another owner",
+  sales_person_offered: "yes or no about one person of the sales team",
+  sync_employee_sales_person: "a trigger: keeps the sales team in step with the employees",
 };
 
 /** The check as app.guard_function() writes it: the first thing the function does. */
@@ -168,6 +178,29 @@ describe.skipIf(!hasDb)("a person's own permissions reach every table and every 
     // A reason kept for a function that is gone, or that now asks, is a reason nobody reads.
     const stale = Object.keys(OPEN_FUNCTIONS).filter((name) => !functions.some((f) => f.name === name && !GATE.test(f.text)));
     expect(stale).toEqual([]);
+  });
+
+  it("holds back every way into the file store, which has no session of the app and reads roles by the sign-in", async () => {
+    const store = await admin<Policy[]>`
+      select tablename as table, policyname as name, permissive = 'PERMISSIVE' as permissive, cmd, coalesce(qual, '') as qual, coalesce(with_check, '') as checked
+      from pg_policies where schemaname = 'storage'`;
+    const ways = [...new Set(store.filter((p) => p.permissive).map((p) => `${p.table} ${p.cmd}`))].sort();
+    expect(ways).toEqual(["objects INSERT", "objects SELECT"]);
+    for (const way of ways) {
+      const need = way.endsWith("SELECT") ? "view" : "edit";
+      const held = store.filter((p) => !p.permissive && `${p.table} ${p.cmd}` === way && (p.qual + p.checked).includes(`app.storage_may(objects.name, '${need}'::text)`));
+      expect(held.length, `${way} needs a restrictive policy that asks app.storage_may()`).toBe(1);
+    }
+  });
+
+  it("knows every function that reads the memberships itself, where a role can be read past app.tenant_role()", async () => {
+    const readers = await admin<{ name: string; text: string }[]>`
+      select p.proname as name, p.prosrc as text from pg_proc p
+      where p.pronamespace = 'app'::regnamespace and p.prokind = 'f' and pg_get_functiondef(p.oid) ~ 'public[.]memberships' order by 1`;
+    expect(readers.length).toBeGreaterThan(15);
+    const unknown = readers.filter(({ name, text }) => !GATE.test(text) && !(name in OPEN_FUNCTIONS) && !(name in INNER_MEMBERSHIP_READERS)).map((f) => f.name);
+    expect(unknown, "these may decide by the role alone: ask app.may() or app.storage_may() too, or give the reason").toEqual([]);
+    expect(Object.keys(INNER_MEMBERSHIP_READERS).filter((name) => !readers.some((f) => f.name === name))).toEqual([]);
   });
 
   it("takes nothing away from a role by its own mapping: whoever a policy or a function names has one of its areas", async () => {

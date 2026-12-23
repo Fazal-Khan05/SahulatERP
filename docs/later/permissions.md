@@ -46,6 +46,12 @@ be on a short list in the test, each with its reason. A new table or function fa
 name, and so does an old function written out again without its check. In the app, a new permission
 does not compile until it has an area.
 
+The file store has no session of the app: its functions (of 0002, 0046 and 0059) read the role
+straight from the membership by the person's sign-in. A restrictive policy there asks
+`app.storage_may()`, which reads the choices the same way, beside all of them. The test holds that
+for every way into the store, and names any function that reads the memberships itself and neither
+asks about an area nor has a reason on its list.
+
 ## What was built
 
 - **Settings, Members, a person, Permissions.** One line for each area the role has, set to *View
@@ -156,6 +162,9 @@ salaries readable in the activity log without Payroll; the whole opening trial b
 Purchases alone; the tick surviving a change of role; old invitations honoured after their maker lost
 the right; what goods cost readable through a sales report without Inventory; salary tax readable
 with Purchases; an invitation possible without its row in the log; and two owners saving at once.
+
+Found after the review and fixed: someone who lost Sales could still open the delivery photos they
+had brought themselves. Having brought a file now shows it only until it is attached to something.
 
 ## Limits, and what is left
 

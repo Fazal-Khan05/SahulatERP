@@ -248,6 +248,15 @@ describe.skipIf(!hasDb)("one person's own permissions", () => {
     expect(await codeOf(accountant, sql`select app.attach_delivery_receipt(${NOWHERE}::uuid, ${NOWHERE}::uuid)`)).toBe("42501");
     expect(await codeOf(accountant, sql`select app.remove_delivery_receipt(${NOWHERE}::uuid, ${NOWHERE}::uuid)`)).toBe("42501");
     expect(await store(accountant, `${tenantA}/${randomUUID()}`, "edit")).toBe(false);
+    // Having brought a file shows it only until it is attached: after that its area decides.
+    await admin`update public.files set created_by = ${accountant.userId} where id = ${deliveryFile}`;
+    await give(accountant, { sales: "none" });
+    expect(await seen(accountant)).not.toContain(deliveryFile);
+    expect(await store(accountant, delivery, "view")).toBe(false);
+    await give(accountant, { payroll: "none" });
+    expect(await seen(accountant)).toContain(deliveryFile);
+    expect(await store(accountant, delivery, "view")).toBe(true);
+    await admin`update public.files set created_by = ${owner.userId} where id = ${deliveryFile}`;
     // Another company's file, and no company's.
     expect(await store(ownerB, receipt, "view")).toBe(false);
     expect(await store(owner, `${tenantB}/${randomUUID()}`, "edit")).toBe(false);

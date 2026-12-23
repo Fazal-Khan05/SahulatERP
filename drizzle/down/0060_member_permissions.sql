@@ -58,6 +58,7 @@ END $do$;
 
 DROP FUNCTION app.storage_may(text, text);
 DROP FUNCTION app.may_upload();
+DROP FUNCTION app.file_is_loose(uuid, uuid);
 DROP FUNCTION app.file_in_reach(uuid, uuid);
 DROP FUNCTION app.file_upload_areas();
 DROP FUNCTION app.file_areas(uuid, uuid);

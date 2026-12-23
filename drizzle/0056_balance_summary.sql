@@ -4,7 +4,7 @@
 --
 -- Hand-written, not managed by Drizzle: four new functions that only read. No table, index or
 -- row changes, and no function that exists is touched. Reverse with
--- drizzle/down/0055_balance_summary.sql.
+-- drizzle/down/0056_balance_summary.sql.
 --
 -- New, each refusing for itself whoever app.receivables_open_all() refuses:
 --   app.customer_balances_as_at(date, uuid)

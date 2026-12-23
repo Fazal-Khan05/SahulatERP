@@ -90,6 +90,7 @@ export const reports: readonly ReportSection[] = [
     title: "Receivables",
     reports: [
       { label: "Aged receivables", href: "/recovery/ageing", about: "What each customer owes, by days past the due date.", permission: "recovery.read", module: "collections" },
+      { label: "Balance summary", href: "/recovery/balance", about: "Who owes you money, how the total changed by day or month, and what is due when.", permission: "recovery.read", module: "collections" },
       { label: "Customer statements", href: "/recovery/statements", about: "A customer's invoices and payments over a period, with the balance after each.", permission: "recovery.read", module: "collections" },
     ],
   },

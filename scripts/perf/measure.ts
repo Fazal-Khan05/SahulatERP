@@ -28,6 +28,8 @@ import { listPriceLists } from "@/modules/prices/queries";
 import { getPurchaseReport, listPurchaseReportChoices } from "@/modules/purchase-reports/queries";
 import { getGrni, getOrderChoices, listOrders, listOrdersToReceive, listReceipts as listGoodsReceipts } from "@/modules/purchasing/queries";
 import { findCustomers, listCheques, listReceipts } from "@/modules/receipts/queries";
+import { getBalanceSummary } from "@/modules/recovery/balance-queries";
+import { LATE, NONE, readBalanceFilter } from "@/modules/recovery/balance-rules";
 import { getCustomerRecovery, getCustomerStatement, listCustomerAgeing, listFollowUpsDue, listPromises, listRecoveryMarks } from "@/modules/recovery/queries";
 import { getBalanceSheet, getCashFlow, getGeneralLedger, getOwnerFigures, getProfitAndLoss, getTrialBalance, LEDGER_FILE, listLedgerAccounts } from "@/modules/reports/queries";
 import { getCustomerCredit, getSalesDocument, listOrdersOnHold, listOrdersToDeliver, listSalesDocuments, searchCustomers, searchItems } from "@/modules/sales/queries";
@@ -185,6 +187,14 @@ export async function measurePerf(): Promise<string[]> {
     await time("Recovery", "one customer", (ctx) => getCustomerRecovery(ctx, customer, today));
     await time("Recovery", "customer statement, the month", (ctx) => getCustomerStatement(ctx, customer, month));
     await time("Recovery", "customer statement, the year", (ctx) => getCustomerStatement(ctx, customer, year));
+    // The balance summary, part by part, as the page asks for each.
+    const balance = (asked: Record<string, string>) => readBalanceFilter({ on: today, to: today, ...asked }, today);
+    await time("Recovery", "balance summary, who owes", (ctx) => getBalanceSummary(ctx, balance({})));
+    await time("Recovery", "balance summary, the month day by day", (ctx) => getBalanceSummary(ctx, balance({ view: "change", from: month.from })));
+    await time("Recovery", "balance summary, the year month by month", (ctx) => getBalanceSummary(ctx, balance({ view: "change", by: "month", from: year.from })));
+    await time("Recovery", "balance summary, the month, no salesperson", (ctx) => getBalanceSummary(ctx, balance({ view: "change", from: month.from, person: NONE })));
+    await time("Recovery", "balance summary, what is due", (ctx) => getBalanceSummary(ctx, balance({ view: "due" })));
+    await time("Recovery", "balance summary, the overdue invoices as a file", (ctx) => getBalanceSummary(ctx, balance({ view: "due", open: LATE }), { whole: true }));
 
     // ── Cash and bank ─────────────────────────────────────────────────────────────────────────
     await time("Cash and bank", "daily expenses, the month", (ctx) => listDailyExpenses(ctx, month.from, month.to));

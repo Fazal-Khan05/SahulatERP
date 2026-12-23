@@ -27,6 +27,7 @@ import { counterSaleAction } from "./counter-actions";
 import { invoiceNowAction } from "./invoice-now-actions";
 import { applyCreditAction, saveCreditNoteAction, startCreditNoteAction } from "./credit-actions";
 import { CreditNoteForm } from "./credit-note-form";
+import { CustomerPdf } from "./customer-pdf";
 import { ShortOfStock } from "../../purchases/_parts/market-screens";
 import { DeliveryForm } from "./delivery-form";
 import { DocumentOutput } from "./output";
@@ -901,6 +902,7 @@ async function DeliveryNote({ session, document, back, bought }: { session: Sess
             </ActionForm>
           </Card>
         ) : null}
+        <CustomerPdf session={session} document={document} />
         <DocumentOutput session={session} document={document} />
       </div>
     </>
@@ -1102,6 +1104,7 @@ async function Invoice({ session, document, back, bought }: { session: Session; 
             )}
           </Card>
         ) : null}
+        <CustomerPdf session={session} document={document} />
         <DocumentOutput session={session} document={document} />
       </div>
     </>

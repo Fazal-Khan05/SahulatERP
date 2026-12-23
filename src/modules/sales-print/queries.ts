@@ -5,6 +5,7 @@ import { withTenant, type Tx } from "@/db";
 import { isWalkInCustomer } from "@/modules/counter-sales/queries";
 import { getPrintSettings } from "@/modules/letterhead/queries";
 import { contacts, customers } from "@/modules/parties/schema";
+import { seesWholeBalance } from "@/modules/recovery/rules";
 import { getSalesDocument, selectBaseCurrency, type SalesDocument } from "@/modules/sales/queries";
 import { salesDocuments } from "@/modules/sales/schema";
 import { can, type TenantContext } from "@/modules/tenant/rules";
@@ -40,7 +41,7 @@ export type PrintableDocument = {
  */
 export async function selectPreviousBalance(tx: Tx, ctx: TenantContext, document: Pick<SalesDocument, "id" | "kind" | "status" | "number" | "date" | "customerId" | "currency">): Promise<Decimal | null> {
   if (document.kind !== "invoice" || document.status !== "submitted" || document.number === null) return null;
-  if (!can(ctx.role, "recovery.read") || ctx.branchIds !== null) return null;
+  if (!seesWholeBalance(ctx)) return null;
   const [walkIn, base] = await Promise.all([isWalkInCustomer(tx, ctx.tenantId, document.customerId), selectBaseCurrency(tx, ctx.tenantId)]);
   if (walkIn || base !== document.currency) return null;
   // The statement's first row is the balance brought forward, written before everything. An invoice's

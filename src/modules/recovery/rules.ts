@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import { parseAmount } from "@/lib/money";
 import { formatIsoDate, isIsoDate } from "@/modules/currencies/rules";
 import type { ReportRow, ReportTable } from "@/modules/reports/rules";
+import { can, type TenantContext } from "@/modules/tenant/rules";
 
 // Pure rules for recovery (Step 33): ageing what customers owe, promises to pay, and the customer
 // statement. No I/O.
@@ -196,11 +197,29 @@ export function buildStatement(opening: { debit: Decimal; credit: Decimal }, lin
   return { opening: start, rows, closing: balance, debits: sum(rows.map((row) => row.debit)), credits: sum(rows.map((row) => row.credit)) };
 }
 
+/**
+ * Whether a member may hand out what a customer owes: on a customer's ledger, and as the previous
+ * balance on an invoice. Their role sees what customers owe, and they work in every branch: to
+ * someone limited to some, a part would look like the whole.
+ */
+export const seesWholeBalance = (ctx: Pick<TenantContext, "role" | "branchIds">): boolean => can(ctx.role, "recovery.read") && ctx.branchIds === null;
+
+/** The periods a ledger is asked for by one button. The year is the company's own, from `yearStart`. */
+export function ledgerPeriods(today: string, yearStart: string): { label: string; from: string; to: string }[] {
+  return [
+    { label: "Today", from: today, to: today },
+    { label: "This month", from: `${today.slice(0, 8)}01`, to: today },
+    { label: "This year", from: yearStart, to: today },
+  ];
+}
+
+/** The 1st of July on or before a date: the fiscal year of a company that has not opened one yet. */
+export const julyStart = (date: string): string => `${Number(date.slice(0, 4)) - (date.slice(5, 7) < "07" ? 1 : 0)}-07-01`;
+
 /** A statement's period from the address: the first of this month to today when none is given; a period the wrong way round is turned round. */
 export function readPeriod(raw: { from?: unknown; to?: unknown }, today: string): { from: string; to: string } {
   const one = (value: unknown) => (Array.isArray(value) ? value[0] : value);
   const to = isIsoDate(one(raw.to)) ? (one(raw.to) as string) : today;
-  let from = isIsoDate(one(raw.from)) ? (one(raw.from) as string) : `${to.slice(0, 8)}01`;
-  if (from > to) from = to;
-  return { from, to };
+  const from = isIsoDate(one(raw.from)) ? (one(raw.from) as string) : `${to.slice(0, 8)}01`;
+  return from > to ? { from: to, to: from } : { from, to };
 }

@@ -23,7 +23,7 @@ export async function selectPlaces(tx: Tx): Promise<Place[]> {
 }
 
 export async function listPlaces(ctx: TenantContext): Promise<Place[]> {
-  if (!can(ctx.role, "stock_transfer.read")) return [];
+  if (!can(ctx, "stock_transfer.read")) return [];
   return withTenant(ctx.userId, ctx.tenantId, (tx) => selectPlaces(tx));
 }
 
@@ -49,11 +49,11 @@ export const BRANCH_TRANSFER_LIST_LIMIT = 200;
 
 /** Whether a member of these branches may receive into this branch. */
 export const receivesInto = (ctx: Pick<TenantContext, "role" | "branchIds">, branchId: string) =>
-  can(ctx.role, "stock_transfer.manage") && (ctx.branchIds === null || ctx.branchIds.includes(branchId));
+  can(ctx, "stock_transfer.manage") && (ctx.branchIds === null || ctx.branchIds.includes(branchId));
 
 /** The newest transfers between branches, those still on the road first. */
 export async function listBranchTransfers(ctx: TenantContext): Promise<{ rows: BranchTransferRow[]; more: boolean }> {
-  if (!can(ctx.role, "stock_transfer.read")) return { rows: [], more: false };
+  if (!can(ctx, "stock_transfer.read")) return { rows: [], more: false };
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const [found, places] = await Promise.all([
       tx
@@ -112,7 +112,7 @@ export type BranchTransfer = {
 
 /** One transfer between branches, or null when there is none this member may see. */
 export async function getBranchTransfer(ctx: TenantContext, id: string): Promise<BranchTransfer | null> {
-  if (!can(ctx.role, "stock_transfer.read") || !isUuid(id)) return null;
+  if (!can(ctx, "stock_transfer.read") || !isUuid(id)) return null;
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const [head] = await tx
       .select({
@@ -130,7 +130,7 @@ export async function getBranchTransfer(ctx: TenantContext, id: string): Promise
       .from(stockBranchTransfers)
       .where(and(eq(stockBranchTransfers.tenantId, ctx.tenantId), eq(stockBranchTransfers.id, id)));
     if (!head) return null;
-    const costs = can(ctx.role, "stock.cost.read");
+    const costs = can(ctx, "stock.cost.read");
     const [lines, places, moves] = await Promise.all([
       tx
         .select({ id: stockBranchTransferLines.id, lineNo: stockBranchTransferLines.lineNo, code: items.code, name: items.name, unit: units.code, quantity: stockBranchTransferLines.quantity })

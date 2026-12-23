@@ -43,7 +43,7 @@ describe("what the three tracks add to the shared lists", () => {
         expect(roles.length, permission).toBeGreaterThan(0);
         for (const role of roles) expect(MEMBER_ROLES, permission).toContain(role);
         // Asked through can(), the permission is held by exactly the roles the track gave it.
-        for (const role of MEMBER_ROLES) expect(can(role, permission as Permission), `${permission} for ${role}`).toBe(roles.includes(role));
+        for (const role of MEMBER_ROLES) expect(can({ role }, permission as Permission), `${permission} for ${role}`).toBe(roles.includes(role));
       }
     }
   });
@@ -55,7 +55,7 @@ describe("what the three tracks add to the shared lists", () => {
       }
     }
     // Every role still gets its menu, with Home first.
-    for (const role of MEMBER_ROLES) expect(navFor(role, resolveModules({}))[0]).toEqual({ label: "Home", href: "/" });
+    for (const role of MEMBER_ROLES) expect(navFor({ role }, resolveModules({}))[0]).toEqual({ label: "Home", href: "/" });
   });
 
   it("names its locked accounts and document kinds the way the database expects", () => {
@@ -76,7 +76,7 @@ describe("what the three tracks add to the shared lists", () => {
     expect(new Set(all.map((report) => report.href)).size).toBe(all.length);
     for (const report of all) {
       expect(report.href).toMatch(/^\/[a-z0-9/?=&_-]+$/);
-      expect(MEMBER_ROLES.some((role) => can(role, report.permission)), report.href).toBe(true);
+      expect(MEMBER_ROLES.some((role) => can({ role }, report.permission)), report.href).toBe(true);
       if (report.module !== undefined) expect(MODULES).toContain(report.module);
     }
   });
@@ -94,10 +94,10 @@ describe("what the three tracks add to the shared lists", () => {
     ];
     const on = resolveModules({});
     const titles = (found: ReportSection[]) => found.map((section) => `${section.title}: ${section.reports.map((report) => report.label).join(", ")}`);
-    expect(titles(reportsFor("owner", on, sections))).toEqual(["Customers: Sales documents, The ledger", "Owner only: Credit"]);
-    expect(titles(reportsFor("salesperson", on, sections))).toEqual(["Customers: Sales documents"]);
-    expect(titles(reportsFor("warehouse_manager", on, sections))).toEqual([]);
+    expect(titles(reportsFor({ role: "owner" }, on, sections))).toEqual(["Customers: Sales documents, The ledger", "Owner only: Credit"]);
+    expect(titles(reportsFor({ role: "salesperson" }, on, sections))).toEqual(["Customers: Sales documents"]);
+    expect(titles(reportsFor({ role: "warehouse_manager" }, on, sections))).toEqual([]);
     // A module that is off takes its reports with it.
-    expect(titles(reportsFor("salesperson", { ...on, sales: false }, sections))).toEqual([]);
+    expect(titles(reportsFor({ role: "salesperson" }, { ...on, sales: false }, sections))).toEqual([]);
   });
 });

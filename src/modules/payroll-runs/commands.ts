@@ -144,7 +144,7 @@ async function loadPayslips(tx: Tx, tenantId: string, month: string): Promise<{ 
  * problems are returned instead, each with who and why.
  */
 export async function workOutRun(ctx: TenantContext, rawMonth: unknown): Promise<WorkOutOutcome> {
-  if (!can(ctx.role, "payroll.manage")) throw new UserError("Only the owner or the payroll administrator works out payroll.");
+  if (!can(ctx, "payroll.manage")) throw new UserError("Only the owner or the payroll administrator works out payroll.");
   requireCompanyWide(ctx);
   if (!isMonth(rawMonth)) throw new UserError("Choose the month.");
   const month = rawMonth;
@@ -265,7 +265,7 @@ async function act<T>(ctx: TenantContext, id: unknown, date: string, call: (tx: 
 
 /** The owner or the payroll administrator says a draft is right. */
 export async function reviewRun(ctx: TenantContext, id: unknown): Promise<void> {
-  if (!can(ctx.role, "payroll.manage")) throw new UserError("A run is reviewed by the owner or the payroll administrator.");
+  if (!can(ctx, "payroll.manage")) throw new UserError("A run is reviewed by the owner or the payroll administrator.");
   await act(ctx, id, todayIso(new Date()), async (tx, run) => {
     await tx.execute(sql`select app.review_payroll_run(${run}::uuid)`);
   });
@@ -273,7 +273,7 @@ export async function reviewRun(ctx: TenantContext, id: unknown): Promise<void> 
 
 /** The owner or an accountant approves a reviewed run: it goes into the books, and its commission is settled. Returns its number. */
 export async function approveRun(ctx: TenantContext, id: unknown): Promise<{ number: string }> {
-  if (!can(ctx.role, "payroll_run.approve")) throw new UserError("A run is approved by the owner or an accountant.");
+  if (!can(ctx, "payroll_run.approve")) throw new UserError("A run is approved by the owner or an accountant.");
   return act(ctx, id, todayIso(new Date()), async (tx, run) => {
     const [row] = await tx.execute<{ number: string }>(sql`select app.approve_payroll_run(${run}::uuid) as number`);
     return { number: row.number };
@@ -282,7 +282,7 @@ export async function approveRun(ctx: TenantContext, id: unknown): Promise<{ num
 
 /** The owner or an accountant pays an approved run out of a cash or bank account. */
 export async function payRun(ctx: TenantContext, id: unknown, raw: { date?: unknown; accountId?: unknown }): Promise<void> {
-  if (!can(ctx.role, "payroll_run.pay")) throw new UserError("A run is paid by the owner or an accountant.");
+  if (!can(ctx, "payroll_run.pay")) throw new UserError("A run is paid by the owner or an accountant.");
   if (!isIsoDate(raw.date)) throw new UserError("Enter the date the salaries were paid.");
   const date = raw.date;
   if (date > todayIso(new Date())) throw new UserError("That date has not come yet. Nothing is recorded before it happens.");
@@ -295,7 +295,7 @@ export async function payRun(ctx: TenantContext, id: unknown, raw: { date?: unkn
 
 /** The owner or the payroll administrator cancels a run before it is approved, saying why. */
 export async function cancelRun(ctx: TenantContext, id: unknown, rawReason: unknown): Promise<void> {
-  if (!can(ctx.role, "payroll.manage")) throw new UserError("A run is cancelled by the owner or the payroll administrator.");
+  if (!can(ctx, "payroll.manage")) throw new UserError("A run is cancelled by the owner or the payroll administrator.");
   const reason = cleanText(rawReason);
   if (reason.length < 3) throw new UserError("Say why the run is cancelled.");
   if (reason.length > 300) throw new UserError("Reason: use at most 300 characters.");

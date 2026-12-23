@@ -45,7 +45,7 @@ function inPlace(kind: DataImportKind, state: ImportState): string {
 
 async function ImportData() {
   const session = await requireTenant();
-  if (!can(session.role, "opening.manage")) {
+  if (!can(session, "opening.manage")) {
     return <p className="text-muted-foreground">Only an owner or an accountant can import a company&apos;s data.</p>;
   }
   const state = await getImportState(session);
@@ -77,7 +77,7 @@ async function ImportData() {
         {DATA_IMPORT_KINDS.map((kind, index) => {
           const about = IMPORT_KINDS[kind];
           const last = state.history.find((record) => record.kind === kind);
-          const closed = about.module && !session.modules[about.module] ? `${MODULE_INFO[about.module].label} is switched off for this company.` : !can(session.role, about.permission) ? `Your role cannot import ${about.many}.` : null;
+          const closed = about.module && !session.modules[about.module] ? `${MODULE_INFO[about.module].label} is switched off for this company.` : !can(session, about.permission) ? `Your role cannot import ${about.many}.` : null;
           const notYet = about.opening && state.opening.status !== "draft" ? (state.opening.status === "none" ? "Start the opening entry first, under Opening balances." : "The opening balances are posted. Reverse them under Opening balances to add to them.") : null;
           return (
             <li key={kind}>
@@ -85,11 +85,14 @@ async function ImportData() {
                 <div className="flex flex-col gap-2 text-sm" data-testid={`import-${kind}`}>
                   <p>{about.about}</p>
                   {about.before ? <p className="text-muted-foreground">{about.before}</p> : null}
-                  <p>
-                    <span className="font-medium">Now: </span>
-                    {inPlace(kind, state)}.
-                    {last ? ` Last imported ${last.on}: ${last.fileName}, ${plural(last.rows, "row", "rows")}.` : ""}
-                  </p>
+                  {/* What someone may not see would be counted as nothing. */}
+                  {can(session, about.permission) ? (
+                    <p>
+                      <span className="font-medium">Now: </span>
+                      {inPlace(kind, state)}.
+                      {last ? ` Last imported ${last.on}: ${last.fileName}, ${plural(last.rows, "row", "rows")}.` : ""}
+                    </p>
+                  ) : null}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {closed || notYet ? (
                       <span className="text-muted-foreground">{closed ?? notYet}</span>

@@ -44,7 +44,7 @@ async function Branches() {
           </ul>
         )}
       </Card>
-      {can(session.role, "branch.create") ? (
+      {can(session, "branch.create") ? (
         <Card title="Add a branch">
           <ActionForm action={createBranchAction} submitLabel="Add branch">
             <Field label="Branch name" name="name" required maxLength={80} />
@@ -65,7 +65,7 @@ async function Branches() {
           </ul>
         )}
       </Card>
-      {can(session.role, "warehouse.create") && branches.length > 0 ? (
+      {can(session, "warehouse.create") && branches.length > 0 ? (
         <Card title="Add a warehouse">
           <ActionForm action={createWarehouseAction} submitLabel="Add warehouse">
             <Field id="warehouse-name" label="Warehouse name" name="name" required maxLength={80} />

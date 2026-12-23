@@ -25,7 +25,7 @@ import { existingSetupParts } from "./parts";
  */
 export async function completeSetupAction(_: FormState, formData: FormData): Promise<FormState> {
   const session = await requireTenant();
-  if (!can(session.role, "setup.complete")) return { error: "Only the owner can set up the company." };
+  if (!can(session, "setup.complete")) return { error: "Only the owner can set up the company." };
   try {
     // One submission at a time per company: a second one waits here, then finds the company set up.
     return await withSetupLock(session, async (): Promise<FormState> => {

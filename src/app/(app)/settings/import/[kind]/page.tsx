@@ -37,11 +37,11 @@ async function ImportKind({ params }: { params: Promise<{ kind: string }> }) {
       Back to Import data
     </Link>
   );
-  const refused = !can(session.role, "opening.manage")
+  const refused = !can(session, "opening.manage")
     ? "Only an owner or an accountant can import a company's data."
     : about.module && !session.modules[about.module]
       ? `${MODULE_INFO[about.module].label} is switched off for this company.`
-      : !can(session.role, about.permission)
+      : !can(session, about.permission)
         ? `Your role cannot import ${about.many}.`
         : null;
   if (refused) {

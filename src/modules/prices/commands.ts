@@ -16,7 +16,7 @@ const UNIQUE_VIOLATION = "23505";
 const SAME_MOMENT = "Someone else saved a price for that day at the same moment. Check the list and try again.";
 
 function requireManager(ctx: TenantContext): void {
-  if (!can(ctx.role, "price.manage")) throw new UserError("Only an owner, an accountant or a sales manager can change prices.");
+  if (!can(ctx, "price.manage")) throw new UserError("Only an owner, an accountant or a sales manager can change prices.");
 }
 
 /** Adds a price list. The first list a company adds becomes its default. */

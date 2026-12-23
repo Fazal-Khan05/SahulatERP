@@ -24,12 +24,12 @@ import { salesDocumentLinks, salesDocuments, salesLineSalespeople, salesLines } 
 const sourceDocuments = alias(salesDocuments, "source_documents");
 
 export function requireSalesAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "sales.read")) throw new UserError("Your role does not include sales documents.");
+  if (!can(ctx, "sales.read")) throw new UserError("Your role does not include sales documents.");
 }
 
 /** For what the warehouse reads too: delivery notes, and the orders they are made from. */
 export function requireDocumentAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "sales.read") && !can(ctx.role, "delivery.read")) throw new UserError("Your role does not include sales documents.");
+  if (!can(ctx, "sales.read") && !can(ctx, "delivery.read")) throw new UserError("Your role does not include sales documents.");
 }
 
 export type StoredLine = {
@@ -327,7 +327,7 @@ export async function listSalesDocuments(ctx: TenantContext, options: { kind: Sa
 
 /** Orders waiting for the owner's approval, oldest first: what the owner's inbox shows. */
 export async function listOrdersOnHold(ctx: TenantContext): Promise<{ id: string; customerName: string; total: Decimal; date: string }[]> {
-  if (!can(ctx.role, "sales.read")) return [];
+  if (!can(ctx, "sales.read")) return [];
   const rows = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx
       .select({ id: salesDocuments.id, customerName: customers.name, total: salesDocuments.total, date: salesDocuments.documentDate })
@@ -662,7 +662,7 @@ export async function getDeliveryRows(ctx: TenantContext, delivery: Pick<SalesDo
     const order = await selectOrderLinesToDeliver(tx, ctx.tenantId, orderId);
     const [onHand, costs] = await Promise.all([
       selectStockOnHand(tx, ctx.tenantId, delivery.warehouseId, order.map((line) => line.itemId)),
-      can(ctx.role, "stock.cost.read") && delivery.status !== "draft" ? selectMoveCosts(tx, ctx.tenantId, delivery.kind === "invoice" ? "sales_invoice" : "delivery_note", delivery.id) : new Map<string, Decimal>(),
+      can(ctx, "stock.cost.read") && delivery.status !== "draft" ? selectMoveCosts(tx, ctx.tenantId, delivery.kind === "invoice" ? "sales_invoice" : "delivery_note", delivery.id) : new Map<string, Decimal>(),
     ]);
     return order
       .map((line) => {
@@ -720,6 +720,6 @@ export async function selectInvoicesOf(tx: Tx, tenantId: string, sourceId: strin
 
 /** The invoices made from a delivery note or straight from an order: what its page links to. */
 export async function listInvoicesOf(ctx: TenantContext, sourceId: string): Promise<{ id: string; number: string | null; status: SalesStatus }[]> {
-  if (!can(ctx.role, "sales.read") || !isUuid(sourceId)) return [];
+  if (!can(ctx, "sales.read") || !isUuid(sourceId)) return [];
   return withTenant(ctx.userId, ctx.tenantId, (tx) => selectInvoicesOf(tx, ctx.tenantId, sourceId));
 }

@@ -27,7 +27,7 @@ const d = (value: string | null | undefined) => new Decimal(value ?? "0");
 /** Refuses a member who may not read this report. */
 export function requireStockReport(ctx: TenantContext, report: StockReportKey): void {
   const permission = STOCK_REPORTS[report].permission;
-  if (!can(ctx.role, permission)) {
+  if (!can(ctx, permission)) {
     throw new UserError(permission === "stock.read" ? "Your role does not include inventory." : "Only an owner, an accountant or an auditor can see what stock cost.");
   }
 }

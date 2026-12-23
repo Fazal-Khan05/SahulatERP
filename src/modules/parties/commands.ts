@@ -16,7 +16,7 @@ const UNIQUE_VIOLATION = "23505";
 const INSERT_CHUNK = 250;
 
 function requireManager(ctx: TenantContext, kind: PartyKind): void {
-  if (!can(ctx.role, kind === "customer" ? "customer.manage" : "supplier.manage")) {
+  if (!can(ctx, kind === "customer" ? "customer.manage" : "supplier.manage")) {
     throw new UserError(
       kind === "customer"
         ? "Only an owner, an accountant or a sales manager can change customers."

@@ -22,7 +22,7 @@ function currencyInput(raw: { code: unknown; name: unknown }): { code: string; n
  * so it can never change afterwards.
  */
 export async function setBaseCurrency(ctx: TenantContext, raw: { code: unknown; name: unknown }): Promise<{ id: string }> {
-  if (!can(ctx.role, "currency.set_base")) throw new UserError("Only an owner can choose the base currency.");
+  if (!can(ctx, "currency.set_base")) throw new UserError("Only an owner can choose the base currency.");
   const input = currencyInput(raw);
   try {
     return await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
@@ -47,7 +47,7 @@ export async function setBaseCurrency(ctx: TenantContext, raw: { code: unknown; 
 
 /** Adds a foreign currency the company deals in. */
 export async function addCurrency(ctx: TenantContext, raw: { code: unknown; name: unknown }): Promise<{ id: string }> {
-  if (!can(ctx.role, "currency.manage")) throw new UserError("Only an owner or an accountant can add a currency.");
+  if (!can(ctx, "currency.manage")) throw new UserError("Only an owner or an accountant can add a currency.");
   const input = currencyInput(raw);
   try {
     return await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
@@ -77,7 +77,7 @@ export async function setRate(
   ctx: TenantContext,
   raw: { currencyId: unknown; date: unknown; rate: unknown; source: unknown },
 ): Promise<{ id: string }> {
-  if (!can(ctx.role, "currency.manage")) throw new UserError("Only an owner or an accountant can set a rate.");
+  if (!can(ctx, "currency.manage")) throw new UserError("Only an owner or an accountant can set a rate.");
   if (!isUuid(raw.currencyId)) throw new UserError("Choose a currency.");
   if (!isIsoDate(raw.date)) throw new UserError("Enter the date the rate applies from.");
   const parsed = parseRate(raw.rate);

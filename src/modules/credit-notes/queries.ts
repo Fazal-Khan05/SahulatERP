@@ -12,7 +12,7 @@ import { can, type TenantContext } from "@/modules/tenant/rules";
 import { creditLeft, stillToReturn, type InvoicedLine, type Returned } from "./rules";
 
 export function requireCreditNoteAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "sales.read")) throw new UserError("Your role does not include sales documents.");
+  if (!can(ctx, "sales.read")) throw new UserError("Your role does not include sales documents.");
 }
 
 const exact = (value: string | null) => new Decimal(value ?? "0");
@@ -129,7 +129,7 @@ export async function getCreditNoteFacts(
     if (creditNote.status === "draft") return { returnable: await selectReturnable(tx, ctx.tenantId, invoiceId), settled: [], left: new Decimal(0), open: [] };
     const settled = await selectSettled(tx, creditNote.id);
     const left = creditLeft(creditNote.totals.total, settled);
-    const open = left.gt(0) && can(ctx.role, "credit_note.apply") ? await selectOpenItems(tx, creditNote.customerId) : [];
+    const open = left.gt(0) && can(ctx, "credit_note.apply") ? await selectOpenItems(tx, creditNote.customerId) : [];
     return { returnable: [], settled, left, open };
   });
 }

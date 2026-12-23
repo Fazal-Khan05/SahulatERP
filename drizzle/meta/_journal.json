@@ -421,6 +421,13 @@
       "when": 1798041773788,
       "tag": "0059_delivery_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798047184174,
+      "tag": "0060_member_permissions",
+      "breakpoints": true
     }
   ]
 }

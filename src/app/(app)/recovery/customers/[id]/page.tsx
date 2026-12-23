@@ -40,7 +40,7 @@ async function CustomerRecovery({ params }: { params: Promise<{ id: string }> })
   const today = todayIso(new Date());
   const page = await getCustomerRecovery(session, id, today);
   if (!page) notFound();
-  const writer = can(session.role, "recovery.manage");
+  const writer = can(session, "recovery.manage");
   // A reminder to share by WhatsApp when something is past due: the oldest overdue item is named.
   const oldest = page.items.filter((item) => item.outstanding.gt(0) && item.dueDate < today).sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0))[0];
   const share = oldest ? await getShareFacts(session, page.id) : null;

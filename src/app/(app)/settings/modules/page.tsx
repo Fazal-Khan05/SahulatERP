@@ -19,10 +19,10 @@ export default function ModulesPage() {
 
 async function Modules() {
   const session = await requireTenant();
-  if (!can(session.role, "settings.read")) {
+  if (!can(session, "settings.read")) {
     return <p className="text-muted-foreground">Only an owner or an auditor can open these settings.</p>;
   }
-  const canSwitch = can(session.role, "module.update");
+  const canSwitch = can(session, "module.update");
 
   return (
     <Card title="Modules">

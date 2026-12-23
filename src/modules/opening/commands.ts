@@ -33,7 +33,7 @@ import { openingBalances, openingEntries } from "./schema";
 const UNIQUE_VIOLATION = "23505";
 
 function requireManager(ctx: TenantContext): void {
-  if (!can(ctx.role, "opening.manage")) throw new UserError("Only an owner or an accountant can enter opening balances.");
+  if (!can(ctx, "opening.manage")) throw new UserError("Only an owner or an accountant can enter opening balances.");
   // The opening journal belongs to the whole company.
   if (ctx.branchIds !== null) throw new UserError("Opening balances belong to the whole company. Someone who works in every branch must enter them.");
 }

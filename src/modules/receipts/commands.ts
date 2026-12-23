@@ -19,7 +19,7 @@ import { WALK_IN_AT_COUNTER, isWalkInCustomer } from "@/modules/counter-sales/qu
 // transaction, or refuses.
 
 function requireManager(ctx: TenantContext): void {
-  if (!can(ctx.role, "receipt.manage")) throw new UserError("Only an owner, an accountant or the recovery officer can record receipts.");
+  if (!can(ctx, "receipt.manage")) throw new UserError("Only an owner, an accountant or the recovery officer can record receipts.");
 }
 
 const NOT_HERE = "That receipt is not in this company.";

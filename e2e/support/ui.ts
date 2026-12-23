@@ -50,7 +50,9 @@ export const test = base.extend<{ failOnPageError: void }>({
       // a form that sends the browser to a new address (switching company does) over a slow link
       // to the database. Only that is let pass: the same message with no page change after it,
       // within a few seconds, still fails the test. A real server error shows its own message.
-      const ABORTED = /^The server could not finish this Suspense boundary/;
+      // A production build shortens the message to its number, for a server error too: after a run
+      // against one, read the server's own log as well.
+      const ABORTED = /^(The server could not finish this Suspense boundary|Minified React error #419;)/;
       const aborted: number[] = [];
       const navigations: number[] = [];
       page.on("pageerror", (error) => (ABORTED.test(error.message) ? aborted.push(Date.now()) : problems.push(error.message)));

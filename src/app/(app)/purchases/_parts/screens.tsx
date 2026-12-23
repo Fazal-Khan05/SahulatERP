@@ -55,7 +55,7 @@ const SECTIONS: readonly { href: string; label: string; permission: Permission |
 
 /** The buying screens this role may open, as a row of links above each of them. */
 export function Sections({ session, current }: { session: TenantSession; current: string }) {
-  const open = SECTIONS.filter((section) => (typeof section.permission === "string" ? [section.permission] : section.permission).some((permission) => can(session.role, permission)) && (!section.module || session.modules[section.module]));
+  const open = SECTIONS.filter((section) => (typeof section.permission === "string" ? [section.permission] : section.permission).some((permission) => can(session, permission)) && (!section.module || session.modules[section.module]));
   if (open.length < 2) return null;
   return (
     <nav aria-label="Purchases" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 border-b pb-2 text-sm">
@@ -94,18 +94,18 @@ const refusedNote = (refused: string | string[] | undefined, word: string) => (t
 
 export async function OrdersScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "purchase_order.read") || !session.modules.purchasing) return <Refused title="Purchase orders">{NO_ORDERS}</Refused>;
+  if (!can(session, "purchase_order.read") || !session.modules.purchasing) return <Refused title="Purchase orders">{NO_ORDERS}</Refused>;
   const { rows, more } = await listOrders(session);
   return (
     <>
       <PageHead title="Purchase orders" sub="What has been ordered from suppliers. Nothing reaches the books or the stock until the goods are received." />
       <Sections session={session} current="/purchases" />
-      {can(session.role, "purchase_order.manage") ? (
+      {can(session, "purchase_order.manage") ? (
         <p className="mb-4 flex flex-wrap gap-2">
           <Link href="/purchases/new" className={buttonVariants()}>
             New purchase order
           </Link>
-          <MarketPurchaseButton role={session.role} />
+          <MarketPurchaseButton who={session} />
         </p>
       ) : null}
       <Card className="max-w-5xl">
@@ -158,7 +158,7 @@ function NothingToOrderFrom({ suppliers, warehouses, items }: { suppliers: numbe
 
 export async function NewOrderScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "purchase_order.manage") || !session.modules.purchasing) return <Refused title="New purchase order">Only an owner or an accountant can write purchase orders.</Refused>;
+  if (!can(session, "purchase_order.manage") || !session.modules.purchasing) return <Refused title="New purchase order">Only an owner or an accountant can write purchase orders.</Refused>;
   const choices = await getOrderChoices(session);
   const ready = choices.suppliers.length > 0 && choices.warehouses.length > 0 && choices.items.length > 0;
   return (
@@ -182,13 +182,13 @@ export async function NewOrderScreen() {
 
 export async function OrderScreen({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ refused?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "purchase_order.read") || !session.modules.purchasing) return <Refused title="Purchase order">{NO_ORDERS}</Refused>;
+  if (!can(session, "purchase_order.read") || !session.modules.purchasing) return <Refused title="Purchase order">{NO_ORDERS}</Refused>;
   const [{ id }, { refused }] = await Promise.all([params, searchParams]);
   const order = await getOrder(session, id);
   if (!order) notFound();
   const loadedAt = order.updatedAt.toISOString();
   const back = <Back href="/purchases" label="Purchase orders" />;
-  const manage = can(session.role, "purchase_order.manage");
+  const manage = can(session, "purchase_order.manage");
 
   if (order.status === "draft" && manage) {
     const choices = await getOrderChoices(session);
@@ -228,7 +228,7 @@ export async function OrderScreen({ params, searchParams }: { params: Promise<{ 
   const arrived = new Map(order.toReceive.map((line) => [line.lineId, line]));
   const left = order.toReceive.some((line) => stillToReceive(line).gt(0));
   const draftNote = order.receipts.find((receipt) => receipt.status === "draft");
-  const receive = order.status === "submitted" && can(session.role, "goods_receipt.manage");
+  const receive = order.status === "submitted" && can(session, "goods_receipt.manage");
   const market = await getMarketPurchaseOfOrder(session, order.id);
   return (
     <>
@@ -350,9 +350,9 @@ export async function OrderScreen({ params, searchParams }: { params: Promise<{ 
 
 export async function ReceiveScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "goods_receipt.read") || !session.modules.purchasing) return <Refused title="Receive goods">{NO_RECEIPTS}</Refused>;
+  if (!can(session, "goods_receipt.read") || !session.modules.purchasing) return <Refused title="Receive goods">{NO_RECEIPTS}</Refused>;
   const [orders, { rows, more }] = await Promise.all([listOrdersToReceive(session), listReceipts(session)]);
-  const manage = can(session.role, "goods_receipt.manage");
+  const manage = can(session, "goods_receipt.manage");
   return (
     <>
       <PageHead title="Receive goods" sub="Goods arrive against a purchase order. They are in the warehouse, and in the books, as soon as the note is posted." />
@@ -475,7 +475,7 @@ function OrderFacts({ order }: { order: { number: string; date: string; supplier
 
 export async function NewReceiptScreen({ params }: { params: Promise<{ order: string }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "goods_receipt.manage") || !session.modules.purchasing) return <Refused title="Receive goods">Only an owner, an accountant or the warehouse can receive goods.</Refused>;
+  if (!can(session, "goods_receipt.manage") || !session.modules.purchasing) return <Refused title="Receive goods">Only an owner, an accountant or the warehouse can receive goods.</Refused>;
   const { order: orderId } = await params;
   const found = await getOrderToReceive(session, orderId);
   if (!found) notFound();
@@ -514,7 +514,7 @@ export async function NewReceiptScreen({ params }: { params: Promise<{ order: st
 
 export async function ReceiptScreen({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ refused?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "goods_receipt.read") || !session.modules.purchasing) return <Refused title="Goods received">{NO_RECEIPTS}</Refused>;
+  if (!can(session, "goods_receipt.read") || !session.modules.purchasing) return <Refused title="Goods received">{NO_RECEIPTS}</Refused>;
   const [{ id }, { refused }] = await Promise.all([params, searchParams]);
   const receipt = await getReceipt(session, id);
   if (!receipt) notFound();
@@ -522,7 +522,7 @@ export async function ReceiptScreen({ params, searchParams }: { params: Promise<
   const back = <Back href="/purchases/receive" label="Receive goods" />;
   const order = receipt.order;
 
-  if (receipt.status === "draft" && can(session.role, "goods_receipt.manage") && order) {
+  if (receipt.status === "draft" && can(session, "goods_receipt.manage") && order) {
     const onNote = new Map(receipt.lines.map((line) => [line.orderLineId, formatQuantity(line.quantity)]));
     return (
       <>
@@ -558,7 +558,7 @@ export async function ReceiptScreen({ params, searchParams }: { params: Promise<
           <dd>{formatIsoDate(receipt.date)}</dd>
           <dt className="text-muted-foreground">Order</dt>
           <dd>
-            {order && can(session.role, "purchase_order.read") ? (
+            {order && can(session, "purchase_order.read") ? (
               <Link href={`/purchases/${receipt.orderId}`} className="underline-offset-4 hover:underline">
                 {order.number}
               </Link>
@@ -581,7 +581,7 @@ export async function ReceiptScreen({ params, searchParams }: { params: Promise<
             <Pill label={RECEIPT_STATUS_LABELS[receipt.status]} strong={receipt.status === "posted"} testId="document-status" />
             {receipt.status === "posted" ? <span className="text-muted-foreground"> Posted goods received are never changed.</span> : null}
           </dd>
-          {receipt.journalId && can(session.role, "journal.read") ? (
+          {receipt.journalId && can(session, "journal.read") ? (
             <>
               <dt className="text-muted-foreground">In the books</dt>
               <dd>
@@ -614,7 +614,7 @@ export async function ReceiptScreen({ params, searchParams }: { params: Promise<
             </tbody>
           </table>
         </div>
-        {receipt.status === "posted" && can(session.role, "supplier_return.manage") ? (
+        {receipt.status === "posted" && can(session, "supplier_return.manage") ? (
           <p className="mt-4 text-sm">
             <Link href={`/purchases/returns/new?receipt=${receipt.id}`} className="underline-offset-4 hover:underline">
               Send goods from this note back to the supplier
@@ -630,7 +630,7 @@ export async function ReceiptScreen({ params, searchParams }: { params: Promise<
 
 export async function GrniScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "purchase_order.read") || !session.modules.purchasing) return <Refused title="Goods received, not yet billed">Only an owner, an accountant or an auditor can see what goods cost.</Refused>;
+  if (!can(session, "purchase_order.read") || !session.modules.purchasing) return <Refused title="Goods received, not yet billed">Only an owner, an accountant or an auditor can see what goods cost.</Refused>;
   const { rows, total, ledger } = await getGrni(session);
   const agrees = total.eq(ledger);
   return (

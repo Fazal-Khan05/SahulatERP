@@ -13,7 +13,7 @@ import { register, type Register } from "./rules";
 const exact = (value: string | null | undefined) => new Decimal(value ?? "0");
 
 export function requireFixedAssets(ctx: TenantContext): void {
-  if (!can(ctx.role, "fixed_asset.read")) throw new UserError("Only an owner, an accountant or an auditor can see the fixed assets.");
+  if (!can(ctx, "fixed_asset.read")) throw new UserError("Only an owner, an accountant or an auditor can see the fixed assets.");
   if (ctx.branchIds !== null) throw new UserError("The fixed assets are kept by someone who works in every branch.");
 }
 

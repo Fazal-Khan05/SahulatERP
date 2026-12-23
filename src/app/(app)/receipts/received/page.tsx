@@ -33,7 +33,7 @@ const HERE = "/receipts/received";
 
 async function PaymentsReceived({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
-  if (!session.modules.collections || !can(session.role, "receipt.read")) {
+  if (!session.modules.collections || !can(session, "receipt.read")) {
     return (
       <>
         <PageHead title={REPORT_TITLE} />

@@ -10,7 +10,7 @@ import { customerFollowUps, paymentPromises } from "./schema";
 // The database checks again who may write, as whom and when (drizzle/0023_recovery.sql).
 
 function requireRecoveryWriter(ctx: TenantContext): void {
-  if (!can(ctx.role, "recovery.manage")) throw new UserError("Your role cannot record follow-ups or promises.");
+  if (!can(ctx, "recovery.manage")) throw new UserError("Your role cannot record follow-ups or promises.");
 }
 
 /** Records what was said to a customer about what they owe, and when to follow up next. */

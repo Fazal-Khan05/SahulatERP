@@ -49,7 +49,7 @@ function refusal(error: unknown): unknown {
 
 /** Closes the fiscal year that starts on `yearStart`. Returns the closing journal's number. */
 export async function closeYear(ctx: TenantContext, yearStart: unknown): Promise<string> {
-  if (!can(ctx.role, "year_close.post")) throw new UserError("Only an owner or an accountant can close a year.");
+  if (!can(ctx, "year_close.post")) throw new UserError("Only an owner or an accountant can close a year.");
   if (ctx.branchIds !== null) throw new UserError(WHOLE_COMPANY);
   if (!isMonthStart(yearStart)) throw new UserError("That fiscal year is not open in this company.");
   try {
@@ -64,7 +64,7 @@ export async function closeYear(ctx: TenantContext, yearStart: unknown): Promise
 
 /** Undoes a year's close with a reversal, with the reason. Owner only. */
 export async function undoYearClose(ctx: TenantContext, yearStart: unknown, rawReason: unknown): Promise<void> {
-  if (!can(ctx.role, "year_close.undo")) throw new UserError("Only an owner can undo a year's close.");
+  if (!can(ctx, "year_close.undo")) throw new UserError("Only an owner can undo a year's close.");
   if (ctx.branchIds !== null) throw new UserError(WHOLE_COMPANY);
   if (!isMonthStart(yearStart)) throw new UserError("That fiscal year is not open in this company.");
   const read = readReason(rawReason);

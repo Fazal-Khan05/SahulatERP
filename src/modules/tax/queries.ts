@@ -59,7 +59,7 @@ export async function listTaxTables(
   ctx: TenantContext,
   on: string,
 ): Promise<{ categories: TaxCategoryRow[]; rates: TaxRateRow[]; rules: WithholdingRuleRow[] }> {
-  if (!can(ctx.role, "tax.read")) throw new UserError(NO_ACCESS);
+  if (!can(ctx, "tax.read")) throw new UserError(NO_ACCESS);
   const [categories, rates, rules] = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     Promise.all([
       tx

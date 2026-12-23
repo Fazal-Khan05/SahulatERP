@@ -28,7 +28,7 @@ import {
   type PartyInput,
   type PartyKind,
 } from "@/modules/parties/rules";
-import { MODULE_INFO, can, type MemberRole, type ModuleState } from "@/modules/tenant/rules";
+import { MODULE_INFO, can, type Access, type ModuleState } from "@/modules/tenant/rules";
 import Decimal from "decimal.js";
 import { archivePartyAction, importPartiesAction, savePartyAction } from "./actions";
 import { ImportForm } from "./import-form";
@@ -42,19 +42,19 @@ const NO_ACCESS: Record<PartyKind, string> = {
   customer: "Your role does not include the customer list.",
   supplier: "Your role does not include the supplier list.",
 };
-const canRead = (role: MemberRole, kind: PartyKind) => can(role, kind === "customer" ? "customer.read" : "supplier.read");
-const canManage = (role: MemberRole, kind: PartyKind) => can(role, kind === "customer" ? "customer.manage" : "supplier.manage");
+const canRead = (who: Access, kind: PartyKind) => can(who, kind === "customer" ? "customer.read" : "supplier.read");
+const canManage = (who: Access, kind: PartyKind) => can(who, kind === "customer" ? "customer.manage" : "supplier.manage");
 
 // Customers belong to Sales and suppliers to Purchases. A module that is off is invisible: no
 // menu entry, and its screens say so instead of opening.
 
 /** Why this person may not open the screen, or null when they may. */
-function refusal(session: { role: MemberRole; modules: ModuleState }, kind: PartyKind): string | null {
+function refusal(session: Access & { modules: ModuleState }, kind: PartyKind): string | null {
   const owning = PARTY_MODULE[kind];
   if (!session.modules[owning]) {
     return `${PARTY_WORDS[kind].many} are part of ${MODULE_INFO[owning].label}, which is switched off for this company.`;
   }
-  return canRead(session.role, kind) ? null : NO_ACCESS[kind];
+  return canRead(session, kind) ? null : NO_ACCESS[kind];
 }
 
 function Refused({ kind, reason }: { kind: PartyKind; reason: string }) {
@@ -107,7 +107,7 @@ export async function PartyListScreen({ kind, searchParams }: { kind: PartyKind;
         <Link href={archived ? path : `${path}?archived=1`} className="text-sm text-muted-foreground underline underline-offset-4">
           {archived ? `Current ${many.toLowerCase()}` : "Archived"}
         </Link>
-        {canManage(session.role, kind) ? (
+        {canManage(session, kind) ? (
           <>
             <Link href={`${path}/import`} className={buttonVariants({ variant: "outline", size: "sm" })}>
               Import
@@ -192,7 +192,7 @@ type ListChoice = { id: string; name: string; isDefault: boolean };
 
 /** The price lists a customer can be put on; none when this person may not see prices. */
 async function priceListChoices(session: Parameters<typeof listPriceLists>[0], kind: PartyKind): Promise<ListChoice[]> {
-  return kind === "customer" && can(session.role, "price.read") ? listPriceLists(session) : [];
+  return kind === "customer" && can(session, "price.read") ? listPriceLists(session) : [];
 }
 
 function PartyForm({ kind, id, party, loadedAt, priceLists }: { kind: PartyKind; id: string | null; party: PartyInput | null; loadedAt?: Date; priceLists: ListChoice[] }) {
@@ -269,7 +269,7 @@ export async function PartyNewScreen({ kind }: { kind: PartyKind }) {
   return (
     <>
       <PageHead title={`New ${one}`} sub={<Link href={path}>Back to {many.toLowerCase()}</Link>} />
-      {canManage(session.role, kind) ? (
+      {canManage(session, kind) ? (
         <Card className="max-w-3xl">
           <PartyForm kind={kind} id={null} party={null} priceLists={await priceListChoices(session, kind)} />
         </Card>
@@ -322,7 +322,7 @@ export async function PartyDetailScreen({ kind, params }: { kind: PartyKind; par
   const found = await getParty(session, kind, id);
   if (!found) notFound();
   const { one, many, path } = PARTY_WORDS[kind];
-  const manager = canManage(session.role, kind);
+  const manager = canManage(session, kind);
   const archived = found.archivedAt !== null;
 
   return (
@@ -374,7 +374,7 @@ export async function PartyImportScreen({ kind }: { kind: PartyKind }) {
   return (
     <>
       <PageHead title={`Import ${many.toLowerCase()}`} sub={<Link href={path}>Back to {many.toLowerCase()}</Link>} />
-      {canManage(session.role, kind) ? (
+      {canManage(session, kind) ? (
         <Card className="max-w-3xl">
           <div className="mb-4 flex flex-col gap-2 text-sm text-muted-foreground">
             <p>

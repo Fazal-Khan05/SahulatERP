@@ -37,7 +37,7 @@ type Query = Asked["query"];
 
 async function ProductSummaryScreen({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
-  const refused = !session.modules.sales ? "Sales is switched off for this company." : !can(session.role, SALES_REPORT_PERMISSION) ? "Only an owner, an accountant, an auditor or the sales manager can see the sales reports." : null;
+  const refused = !session.modules.sales ? "Sales is switched off for this company." : !can(session, SALES_REPORT_PERMISSION) ? "Only an owner, an accountant, an auditor or the sales manager can see the sales reports." : null;
   if (refused) {
     return (
       <>

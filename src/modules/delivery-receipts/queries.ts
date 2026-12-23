@@ -29,7 +29,7 @@ export async function getDeliveryReceipt(ctx: TenantContext, document: Parameter
   return {
     keeper: { id: keeper, kind: row.kind, number: row.number },
     receipt: row.id && row.created_at && row.size_bytes !== null ? { id: row.id, keptAt: new Date(row.created_at), sizeBytes: row.size_bytes } : null,
-    manages: row.status === "submitted" && can(ctx.role, "delivery.manage"),
+    manages: row.status === "submitted" && can(ctx, "delivery.manage"),
   };
 }
 

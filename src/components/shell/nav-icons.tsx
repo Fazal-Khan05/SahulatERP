@@ -31,6 +31,7 @@ import {
   ShoppingCart,
   Tags,
   Truck,
+  UserPlus,
   Users,
   Wallet,
 } from "lucide-react";
@@ -43,6 +44,7 @@ const ICONS: Record<string, LucideIcon> = {
   Sales: ReceiptText,
   "Sales invoices": ReceiptText,
   Orders: ReceiptText,
+  "Invite people": UserPlus,
   Customers: Users,
   "My customers": Users,
   "Price lists": Tags,

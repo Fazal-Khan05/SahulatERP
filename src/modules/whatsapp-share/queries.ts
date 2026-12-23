@@ -11,7 +11,7 @@ import { can, type TenantContext } from "@/modules/tenant/rules";
  * normalizePhone makes it international.
  */
 export async function getCustomerPhone(ctx: TenantContext, customerId: string): Promise<string | null> {
-  if (!can(ctx.role, "customer.read") || !isUuid(customerId)) return null;
+  if (!can(ctx, "customer.read") || !isUuid(customerId)) return null;
   const [row] = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx
       .select({ phone: contacts.phone })

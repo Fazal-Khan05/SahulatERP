@@ -12,7 +12,7 @@ import { fiscalPeriods } from "./schema";
  * With `onlyFirst`, it opens nothing when a year is already open (the setup wizard asks this way).
  */
 export async function openFiscalYear(ctx: TenantContext, raw: { month?: unknown; year?: unknown }, options: { onlyFirst?: boolean } = {}): Promise<{ yearStart: string }> {
-  if (!can(ctx.role, "period.manage")) throw new UserError("Only an owner can open a fiscal year.");
+  if (!can(ctx, "period.manage")) throw new UserError("Only an owner can open a fiscal year.");
   try {
     return await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
       // One opening at a time per company: a second waits here, then sees the year the first opened.
@@ -42,7 +42,7 @@ export async function openFiscalYear(ctx: TenantContext, raw: { month?: unknown;
 
 /** Locks a period so nothing more can be written into it, or unlocks it. Owner only. */
 export async function setPeriodLocked(ctx: TenantContext, periodId: unknown, locked: boolean): Promise<void> {
-  if (!can(ctx.role, "period.manage")) throw new UserError("Only an owner can lock or unlock a period.");
+  if (!can(ctx, "period.manage")) throw new UserError("Only an owner can lock or unlock a period.");
   if (!isUuid(periodId)) throw new UserError("That period is not in this company.");
   try {
     await lockOrUnlock(ctx, periodId, locked);

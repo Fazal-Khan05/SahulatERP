@@ -25,6 +25,8 @@ export async function selectMyMemberships(tx: Tx, userId: string): Promise<Membe
       tenantName: tenants.name,
       role: memberships.role,
       branchIds: memberships.branchIds,
+      limits: memberships.areaLimits,
+      mayInvite: memberships.mayInvite,
       active: memberships.active,
       createdAt: memberships.createdAt,
     })
@@ -157,7 +159,7 @@ export async function listBranches(ctx: TenantContext) {
 }
 
 export async function listMembers(ctx: TenantContext) {
-  if (!can(ctx.role, "member.read")) throw new UserError("Only an owner or an auditor can see the members.");
+  if (!can(ctx, "member.read")) throw new UserError("Only an owner or an auditor can see the members.");
   return withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx
       .select({
@@ -165,6 +167,8 @@ export async function listMembers(ctx: TenantContext) {
         email: memberships.email,
         role: memberships.role,
         branchIds: memberships.branchIds,
+        limits: memberships.areaLimits,
+        mayInvite: memberships.mayInvite,
         active: memberships.active,
         createdAt: memberships.createdAt,
       })
@@ -174,8 +178,9 @@ export async function listMembers(ctx: TenantContext) {
   );
 }
 
+/** Invitations not sent yet: all of them for an owner, their own for anyone else who may invite. */
 export async function listPendingInvitations(ctx: TenantContext) {
-  if (!can(ctx.role, "member.invite")) throw new UserError("Only an owner can see invitations.");
+  if (!can(ctx, "member.invite")) throw new UserError("Only an owner, or someone the owner allows, can see invitations.");
   return withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx
       .select({
@@ -183,6 +188,7 @@ export async function listPendingInvitations(ctx: TenantContext) {
         email: invitations.email,
         role: invitations.role,
         branchIds: invitations.branchIds,
+        limits: invitations.areaLimits,
         createdAt: invitations.createdAt,
       })
       .from(invitations)
@@ -202,7 +208,7 @@ export async function listSignIns(ctx: TenantContext, limit = 200) {
 }
 
 async function selectActivity(ctx: TenantContext, limit: number, signInsOnly: boolean) {
-  if (!can(ctx.role, "audit.read")) throw new UserError("Only an owner or an auditor can see the activity log.");
+  if (!can(ctx, "audit.read")) throw new UserError("Only an owner or an auditor can see the activity log.");
   return withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx
       .select({

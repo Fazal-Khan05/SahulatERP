@@ -121,7 +121,7 @@ async function Balance({ searchParams }: { searchParams: Promise<Record<string, 
   };
   const hrefOf = (link: RowLink) => {
     if (link.to === "due") return `${here({ open: link.id })}#invoices`;
-    if (link.to === "invoice") return session.modules.sales && can(session.role, "sales.read") ? `/sales/${link.id}` : null;
+    if (link.to === "invoice") return session.modules.sales && can(session, "sales.read") ? `/sales/${link.id}` : null;
     const to = filter.view === "change" ? filter.to : filter.on;
     return `/recovery/statements?${new URLSearchParams({ customer: link.id, from: monthStart(to), to })}`;
   };

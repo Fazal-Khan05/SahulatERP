@@ -27,7 +27,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [session, raw] = await Promise.all([requireTenant(), searchParams]);
   const setup = await getCompanySetup(session);
-  const canInvoice = setup !== null && session.modules.sales && can(session.role, "sales.read") && can(session.role, "sales.manage");
+  const canInvoice = setup !== null && session.modules.sales && can(session, "sales.read") && can(session, "sales.manage");
   return (
     <>
       <div className="rise mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -47,7 +47,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
       </div>
       {setup === null ? (
         <Card title="Finish setting up" className="mb-6">
-          {can(session.role, "setup.complete") ? (
+          {can(session, "setup.complete") ? (
             <>
               <p className="mb-3 text-sm text-muted-foreground">A few questions about {session.tenantName}, asked once: sales tax, currency, fiscal year and what the company will use.</p>
               <Link href="/setup" className={buttonVariants()}>
@@ -59,7 +59,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
           )}
         </Card>
       ) : null}
-      {setup !== null && session.role === "owner" && can(session.role, "report.read") ? (
+      {setup !== null && session.role === "owner" && can(session, "report.read") ? (
         // Its own wait: Home shows at once, and the figures follow when the books are read.
         <Suspense
           fallback={

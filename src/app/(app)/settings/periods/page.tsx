@@ -26,12 +26,12 @@ export default function PeriodsPage() {
 
 async function Periods() {
   const session = await requireTenant();
-  if (!can(session.role, "period.read")) {
+  if (!can(session, "period.read")) {
     return <p className="text-muted-foreground">Only an owner, an accountant or an auditor can see the fiscal periods.</p>;
   }
   const today = todayIso(new Date());
   const [periods, series] = await Promise.all([listFiscalPeriods(session), listNumberSeries(session)]);
-  const manager = can(session.role, "period.manage");
+  const manager = can(session, "period.manage");
   const years = [...new Set(periods.map((period) => period.yearStart))];
   const last = periods.at(-1);
 

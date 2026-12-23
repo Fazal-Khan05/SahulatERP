@@ -16,7 +16,7 @@ const NO_ACCESS: Record<PartyKind, string> = {
 };
 
 export function requirePartyAccess(ctx: TenantContext, kind: PartyKind): void {
-  if (!can(ctx.role, kind === "customer" ? "customer.read" : "supplier.read")) throw new UserError(NO_ACCESS[kind]);
+  if (!can(ctx, kind === "customer" ? "customer.read" : "supplier.read")) throw new UserError(NO_ACCESS[kind]);
 }
 
 /** A party with its primary contact and address, as the database holds it. */

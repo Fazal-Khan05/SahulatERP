@@ -2,6 +2,9 @@ import { z } from "zod";
 import * as money from "@/tracks/money";
 import * as selling from "@/tracks/selling";
 import * as stock from "@/tracks/stock";
+import { AREAS, AREA_INFO, AREA_NEEDS, LEVELS, LEVEL_LABELS, limitsAllow, lower, permissionAreas, type Access, type Area, type AreaChoice, type AreaLimits, type Level } from "./areas";
+
+export { AREAS, AREA_INFO, LEVELS, LEVEL_LABELS, type Access, type Area, type AreaLimits, type Level } from "./areas";
 
 // Pure rules for tenants, memberships and branch scope. No I/O.
 
@@ -83,8 +86,87 @@ const PERMISSIONS = { ...CORE_PERMISSIONS, ...selling.permissions, ...stock.perm
 
 export type Permission = keyof typeof PERMISSIONS;
 
-export function can(role: MemberRole, permission: Permission): boolean {
-  return (PERMISSIONS[permission] as readonly MemberRole[]).includes(role);
+const holds = (role: MemberRole, permission: Permission): boolean => (PERMISSIONS[permission] as readonly MemberRole[]).includes(role);
+
+/**
+ * Whether this person may do something: their role says so, and the owner has not taken it away
+ * from them (./areas.ts). It is given the person, never their role alone, so that nobody's own
+ * choices are left out by accident.
+ */
+export function can(who: Access, permission: Permission): boolean {
+  // The one thing the owner can add to a role, as a tick of its own: inviting people, within limits.
+  if (permission === "member.invite" && mayBeInviter(who.role) && who.mayInvite === true) return true;
+  return holds(who.role, permission) && (who.role === "owner" || limitsAllow(who.limits, permission));
+}
+
+/** Who can be given the tick: anyone but an owner, who invites already, and an auditor, who changes nothing. */
+export const mayBeInviter = (role: MemberRole): boolean => role !== "owner" && role !== "auditor";
+
+const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
+
+/** The most a role gives in an area: "none" when it holds no permission there. */
+export function areaLevel(role: MemberRole, area: Area): Level {
+  const needs = ALL_PERMISSIONS.filter((p) => holds(role, p) && permissionAreas(p).areas.includes(area)).map((p) => permissionAreas(p).need);
+  return needs.includes("edit") ? "edit" : needs.includes("view") ? "view" : "none";
+}
+
+/** What a person has in an area: what their role gives, or less if the owner lowered it. */
+export function levelOf(who: Access, area: Area): Level {
+  const base = areaLevel(who.role, area);
+  return who.role === "owner" ? base : lower(base, who.limits?.[area] ?? "edit");
+}
+
+/** Whether everything `given` may do, `giver` may do too. Reading everyone's commission covers reading one's own. */
+export function roleCovers(giver: MemberRole, given: MemberRole): boolean {
+  return ALL_PERMISSIONS.every((p) => !holds(given, p) || holds(giver, p) || (p === "commission_earned.own" && holds(giver, "commission_earned.read")));
+}
+
+/** The roles someone may invite a person as: an owner any, anyone else only those their own role covers. */
+export const rolesToGive = (role: MemberRole): MemberRole[] => (role === "owner" ? [...MEMBER_ROLES] : MEMBER_ROLES.filter((given) => mayBeInviter(given) && roleCovers(role, given)));
+
+/**
+ * The choices made for a person of a role, from a form or a request: `choices` names an area and
+ * a level. `giver`, when it is not an owner, caps every area at what they have themselves. The
+ * answer keeps only what is lower than the role gives; null when nothing is.
+ */
+export function readLimits(role: MemberRole, choices: Partial<Record<string, unknown>>, giver?: Access): { ok: true; limits: AreaLimits | null } | { ok: false; reason: string } {
+  const limits: AreaLimits = {};
+  if (role === "owner") return { ok: true, limits: null };
+  for (const area of AREAS) {
+    const base = areaLevel(role, area);
+    if (base === "none") continue;
+    const chosen = choices[area] ?? base;
+    if (typeof chosen !== "string" || !(LEVELS as readonly string[]).includes(chosen)) return { ok: false, reason: `Choose what this person may do in ${AREA_INFO[area].label}.` };
+    if (lower(chosen as Level, base) !== chosen) return { ok: false, reason: `${ROLE_LABELS[role]} has at most "${base === "view" ? "View only" : "View and edit"}" in ${AREA_INFO[area].label}. Give a wider role instead.` };
+    const level = giver ? lower(chosen as Level, levelOf(giver, area)) : (chosen as Level);
+    if (level !== base) limits[area] = level;
+  }
+  const has = (area: Area) => levelOf({ role, limits }, area) !== "none";
+  for (const area of AREAS) {
+    const missing = (AREA_NEEDS[area] ?? []).find((needed) => has(area) && areaLevel(role, needed) !== "none" && !has(needed));
+    if (missing) return { ok: false, reason: `${AREA_INFO[area].label} needs ${AREA_INFO[missing].label}. Set ${AREA_INFO[missing].label} to at least View only, or ${AREA_INFO[area].label} to No access.` };
+  }
+  return { ok: true, limits: Object.keys(limits).length > 0 ? limits : null };
+}
+
+/**
+ * The areas a form offers for a role, each with the levels to choose from and the one chosen now:
+ * nothing above what the role gives, and nothing above what `giver` has when they are not an owner.
+ */
+export function areaChoices(role: MemberRole, limits: AreaLimits | null, giver?: Access): AreaChoice[] {
+  if (role === "owner") return [];
+  return AREAS.flatMap((area) => {
+    const base = areaLevel(role, area);
+    const top = giver ? lower(base, levelOf(giver, area)) : base;
+    if (base === "none") return [];
+    const levels = LEVELS.slice(0, LEVELS.indexOf(top) + 1).reverse();
+    return [{ area, ...AREA_INFO[area], levels, level: lower(top, limits?.[area] ?? "edit") }];
+  });
+}
+
+/** What was lowered for a person, in words: "Payroll: no access". Areas their role has nothing in are left out. */
+export function limitsInWords(role: MemberRole, limits: AreaLimits | null): string[] {
+  return AREAS.filter((area) => levelOf({ role, limits }, area) !== areaLevel(role, area)).map((area) => `${AREA_INFO[area].label}: ${LEVEL_LABELS[levelOf({ role, limits }, area)].toLowerCase()}`);
 }
 
 /** `null` means every branch; a list means only those branches; an empty list means none. */
@@ -99,6 +181,10 @@ export type MembershipSummary = {
   tenantName: string;
   role: MemberRole;
   branchIds: string[] | null;
+  /** What the owner lowered for this person, area by area; null for everything their role has. */
+  limits: AreaLimits | null;
+  /** The owner's tick: may invite people, never with more access than their own. */
+  mayInvite: boolean;
   active: boolean;
   createdAt: Date;
 };
@@ -111,6 +197,9 @@ export type TenantContext = {
   tenantName: string;
   role: MemberRole;
   branchIds: string[] | null;
+  /** As on MembershipSummary. The database asks again whatever is said here; left out, it is the role alone. */
+  limits?: AreaLimits | null;
+  mayInvite?: boolean;
 };
 
 /**
@@ -190,11 +279,22 @@ export const inviteSchema = z
     role: z.enum(MEMBER_ROLES, "Choose a role."),
     // null = every branch.
     branchIds: z.array(z.uuid()).min(1, "Choose at least one branch, or all branches.").nullable(),
+    // What they may do in each area; an area left out is as the role has it. readLimits() reads it.
+    choices: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((v) => v.role !== "owner" || v.branchIds === null, {
     message: "An owner always has every branch.",
     path: ["branchIds"],
   });
+
+/** What the owner chose for one person on the Permissions screen. */
+export const memberAccessSchema = z.object({
+  userId: z.uuid("Choose a member from the list."),
+  // The role the screen showed; the choices were made for it.
+  role: z.enum(MEMBER_ROLES, "Choose a member from the list."),
+  choices: z.record(z.string(), z.unknown()),
+  mayInvite: z.boolean(),
+});
 
 export type InviteInput = z.infer<typeof inviteSchema>;
 
@@ -454,13 +554,62 @@ function roleNav(role: MemberRole, on: ModuleState): readonly NavSpec[] {
   }
 }
 
-export function navFor(role: MemberRole, on: ModuleState): NavEntry[] {
+/** The area each menu entry belongs to; null for one that shows only what the person may see anyway. */
+export const NAV_AREAS: Record<string, Area | null> = {
+  Sales: "sales",
+  "Sales invoices": "sales",
+  Orders: "sales",
+  Deliveries: "sales",
+  Customers: "customers",
+  "My customers": "customers",
+  "Price lists": "items",
+  Items: "items",
+  Collections: "receipts",
+  Cheques: "receipts",
+  "Overdue customers": "receipts",
+  "Follow-ups": "receipts",
+  Receipts: "receipts",
+  "Customer statements": "receipts",
+  Purchases: "purchases",
+  "Purchases and imports": "purchases",
+  "Bills and payments": "purchases",
+  Suppliers: "purchases",
+  "Receive goods": "purchases",
+  Inventory: "inventory",
+  Transfers: "inventory",
+  "Inventory count": "inventory",
+  "Daily expenses": "cash_bank",
+  "Cash and bank": "cash_bank",
+  "Bank and cash": "cash_bank",
+  Commissions: "commissions",
+  "My commission": "commissions",
+  Payroll: "payroll",
+  Employees: "payroll",
+  "Payroll runs": "payroll",
+  Payslips: "payroll",
+  "Fixed assets": "accounts",
+  Journals: "accounts",
+  "Chart of accounts": "accounts",
+  "Opening balances": "accounts",
+  "Period close": "accounts",
+  "Exchange rates": "accounts",
+  "Tax rates": "accounts",
+  Reports: null,
+  Settings: "settings",
+};
+
+export function navFor(who: Access, on: ModuleState): NavEntry[] {
+  const open = (label: string) => {
+    const area = NAV_AREAS[label];
+    return !who.limits || area === null || (area !== undefined && levelOf(who, area) !== "none");
+  };
   return [
     { label: "Home", href: "/" },
     { label: "Approvals", href: "/inbox" },
-    ...roleNav(role, on)
-      .filter(([, module]) => module === null || on[module])
+    ...roleNav(who.role, on)
+      .filter(([label, module]) => (module === null || on[module]) && open(label))
       .map(([label, , href]) => ({ label, href: href ?? null })),
+    ...(who.role !== "owner" && can(who, "member.invite") ? [{ label: "Invite people", href: "/settings/members" }] : []),
   ];
 }
 

@@ -10,7 +10,7 @@ const NO_ACCESS = "Only an owner or an auditor can see the files.";
 
 /** The company's stored files, newest first. Uploads that never finished are left out. */
 export async function listFiles(ctx: TenantContext) {
-  if (!can(ctx.role, "file.read")) throw new UserError(NO_ACCESS);
+  if (!can(ctx, "file.read")) throw new UserError(NO_ACCESS);
   return withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx
       .select({
@@ -30,7 +30,7 @@ export async function listFiles(ctx: TenantContext) {
 
 /** One stored file of this company, or null. An id from another company is simply not found. */
 export async function getFile(ctx: TenantContext, id: string) {
-  if (!can(ctx.role, "file.read")) throw new UserError(NO_ACCESS);
+  if (!can(ctx, "file.read")) throw new UserError(NO_ACCESS);
   if (!isUuid(id)) return null;
   const [row] = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx

@@ -464,9 +464,9 @@ describe.skipIf(!hasDb)("the performance pass answers as before", { timeout: 600
     const before = (who: TenantContext, report: SalesReportKey, filter: SalesFilter) =>
       withTenant(who.userId, who.tenantId, async (tx) => {
         const group = SALES_REPORTS[report].group;
-        const books = await salesBooksBefore(tx, who.tenantId, filter, can(who.role, "report.read"));
+        const books = await salesBooksBefore(tx, who.tenantId, filter, can(who, "report.read"));
         if (group === null) return salesRegisterTable(await salesRegisterBefore(tx, who.tenantId, filter), books, filter);
-        return salesBreakdownTable(report as Exclude<SalesReportKey, "sales-register">, await salesGroupedBefore(tx, who.tenantId, filter, group, can(who.role, "stock.cost.read")), books, filter);
+        return salesBreakdownTable(report as Exclude<SalesReportKey, "sales-register">, await salesGroupedBefore(tx, who.tenantId, filter, group, can(who, "stock.cost.read")), books, filter);
       });
     let compared = 0;
     for (const who of [as.owner, as.accountant, as.auditor, as.sales_manager, north]) {

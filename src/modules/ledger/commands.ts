@@ -35,7 +35,7 @@ function refuseStale(account: Account, loadedAt: unknown): void {
 }
 
 function requireManager(ctx: TenantContext): void {
-  if (!can(ctx.role, "account.manage")) throw new UserError("Only an owner or an accountant can change the chart of accounts.");
+  if (!can(ctx, "account.manage")) throw new UserError("Only an owner or an accountant can change the chart of accounts.");
 }
 
 /** The name of the constraint a failed statement broke, looking through Drizzle's wrapper. */
@@ -56,7 +56,7 @@ function duplicate(error: unknown): UserError | null {
  * app.seed_accounts, which also writes the audit row.
  */
 export async function seedAccounts(ctx: TenantContext, template: unknown): Promise<{ created: number }> {
-  if (!can(ctx.role, "account.seed")) throw new UserError("Only the owner can create the chart of accounts.");
+  if (!can(ctx, "account.seed")) throw new UserError("Only the owner can create the chart of accounts.");
   if (!isAccountTemplate(template)) throw new UserError("Choose a chart of accounts to start from.");
   const rows = await withTenant(ctx.userId, ctx.tenantId, (tx) => tx.execute<{ created: number }>(sql`select app.seed_accounts(${template}) as created`));
   return { created: Number(rows[0].created) };

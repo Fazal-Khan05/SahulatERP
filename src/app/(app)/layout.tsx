@@ -45,7 +45,7 @@ async function Side() {
     <>
       <Brand productName={session.branding.productName} logoUrl={session.branding.logoUrl} companyName={session.tenantName} />
       <nav aria-label="Main" className="flex flex-col gap-0.5">
-        {navFor(session.role, session.modules).map((entry) =>
+        {navFor(session, session.modules).map((entry) =>
           entry.href ? (
             <RailLink key={entry.label} href={entry.href} icon={<NavIcon label={entry.label} />}>
               {entry.label}
@@ -94,7 +94,7 @@ async function Side() {
 async function TopBar() {
   const session = await requireTenant();
   // Search finds sales documents by number or customer: the one list every role that sells can search.
-  const canSearch = session.modules.sales && can(session.role, "sales.read");
+  const canSearch = session.modules.sales && can(session, "sales.read");
   return (
     <>
       {/* On a phone the side menu is folded away, so the product shows here (without its test ids). */}

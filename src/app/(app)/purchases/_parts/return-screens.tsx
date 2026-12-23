@@ -56,13 +56,13 @@ function ReceiptFacts({ receipt }: { receipt: ReceiptToReturn }) {
 
 export async function ReturnsScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_return.read") || !session.modules.purchasing) return <Refused title="Supplier returns">{NO_RETURNS}</Refused>;
+  if (!can(session, "supplier_return.read") || !session.modules.purchasing) return <Refused title="Supplier returns">{NO_RETURNS}</Refused>;
   const { rows, more } = await listReturns(session);
   return (
     <>
       <PageHead title="Supplier returns" sub="Goods sent back to suppliers. Goods not yet billed come off what is waiting for a bill; billed goods are a debit note, which the supplier owes back." />
       <Sections session={session} current="/purchases/returns" />
-      {can(session.role, "supplier_return.manage") ? (
+      {can(session, "supplier_return.manage") ? (
         <p className="mb-4">
           <Link href="/purchases/returns/new" className={buttonVariants()}>
             New supplier return
@@ -120,7 +120,7 @@ export async function ReturnsScreen() {
 
 export async function NewReturnScreen({ searchParams }: { searchParams: Promise<{ receipt?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_return.manage") || !session.modules.purchasing) return <Refused title="New supplier return">Only an owner or an accountant can send goods back to a supplier.</Refused>;
+  if (!can(session, "supplier_return.manage") || !session.modules.purchasing) return <Refused title="New supplier return">Only an owner or an accountant can send goods back to a supplier.</Refused>;
   const query = await searchParams;
   const back = <Back href="/purchases/returns" label="Supplier returns" />;
   const start = first(query.receipt) ? await getReturnStart(session, first(query.receipt)) : null;
@@ -189,13 +189,13 @@ export async function NewReturnScreen({ searchParams }: { searchParams: Promise<
 
 export async function ReturnScreen({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ refused?: string | string[]; saved?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_return.read") || !session.modules.purchasing) return <Refused title="Supplier return">{NO_RETURNS}</Refused>;
+  if (!can(session, "supplier_return.read") || !session.modules.purchasing) return <Refused title="Supplier return">{NO_RETURNS}</Refused>;
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const found = await getReturn(session, id);
   if (!found) notFound();
   const loadedAt = found.updatedAt.toISOString();
   const back = <Back href="/purchases/returns" label="Supplier returns" />;
-  const manage = can(session.role, "supplier_return.manage");
+  const manage = can(session, "supplier_return.manage");
   const receipt = found.receipt;
 
   if (found.status === "draft" && manage) {
@@ -245,7 +245,7 @@ export async function ReturnScreen({ params, searchParams }: { params: Promise<{
             <dd>{formatIsoDate(found.date)}</dd>
             <dt className="text-muted-foreground">Goods received</dt>
             <dd>
-              {can(session.role, "goods_receipt.read") ? (
+              {can(session, "goods_receipt.read") ? (
                 <Link href={`/purchases/receipts/${receipt.id}`} className="underline-offset-4 hover:underline">
                   {receipt.number}
                 </Link>
@@ -265,7 +265,7 @@ export async function ReturnScreen({ params, searchParams }: { params: Promise<{
               <Pill label={RETURN_STATUS_LABELS[found.status]} strong={posted} testId="document-status" />
               {posted ? <span className="text-muted-foreground"> A posted return is never changed.</span> : null}
             </dd>
-            {found.journalId && can(session.role, "journal.read") ? (
+            {found.journalId && can(session, "journal.read") ? (
               <>
                 <dt className="text-muted-foreground">In the books</dt>
                 <dd>
@@ -341,7 +341,7 @@ export async function ReturnScreen({ params, searchParams }: { params: Promise<{
                     {found.allocations.map((line) => (
                       <tr key={line.id}>
                         <td className="py-2 pr-4 font-medium whitespace-nowrap">
-                          {can(session.role, "supplier_bill.read") ? (
+                          {can(session, "supplier_bill.read") ? (
                             <Link href={`/purchases/bills/${line.billId}`} className="underline-offset-4 hover:underline">
                               {line.billNumber}
                             </Link>

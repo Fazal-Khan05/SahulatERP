@@ -48,12 +48,12 @@ function Status({ inForce, effectiveFrom, today }: { inForce: boolean; effective
 
 async function Tax() {
   const session = await requireTenant();
-  if (!can(session.role, "tax.read")) {
+  if (!can(session, "tax.read")) {
     return <p className="text-muted-foreground">Only an owner, an accountant or an auditor can see the tax rates.</p>;
   }
   const today = todayIso(new Date());
   const { categories, rates, rules } = await listTaxTables(session, today);
-  const canManage = can(session.role, "tax.manage");
+  const canManage = can(session, "tax.manage");
   // One entry per rule, however many dated rows it has (the rows arrive newest first).
   const ruleChoices = rules.filter((rule, index) => rules.findIndex((other) => other.code === rule.code) === index);
 

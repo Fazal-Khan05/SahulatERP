@@ -13,21 +13,23 @@ import type { CreditSource } from "./rules";
 const exact = (value: string | null) => new Decimal(value ?? "0");
 
 export function requireRefundReader(ctx: TenantContext): void {
-  if (!can(ctx.role, "customer_refund.read")) throw new UserError("Your role does not include refunds to customers.");
+  if (!can(ctx, "customer_refund.read")) throw new UserError("Your role does not include refunds to customers.");
   if (ctx.branchIds !== null) throw new UserError("Refunds to customers are kept by someone who works in every branch.");
 }
 
 export type JournalLine = { account: string; debit: Decimal; credit: Decimal; description: string | null };
 
 /** The lines of the journals named, in order: one document's books. */
-export async function journalLines(tx: Tx, tenantId: string, journalIds: readonly (string | null)[]): Promise<JournalLine[]> {
+export async function journalLines(tx: Tx, ctx: TenantContext, journalIds: readonly (string | null)[]): Promise<JournalLine[]> {
+  // A journal is shown whole or not at all: without Accounts and reports the database gives only some of its lines.
+  if (!can(ctx, "journal.read")) return [];
   const ids = journalIds.filter((id): id is string => id !== null);
   if (ids.length === 0) return [];
   const rows = await tx.execute<{ account: string; debit: string; credit: string; description: string | null }>(sql`
     select a.code || ' ' || a.name as account, l.debit::text, l.credit::text, l.description
     from public.journal_lines l join public.accounts a on a.tenant_id = l.tenant_id and a.id = l.account_id
     join public.journals j on j.tenant_id = l.tenant_id and j.id = l.journal_id
-    where l.tenant_id = ${tenantId} and l.journal_id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})
+    where l.tenant_id = ${ctx.tenantId} and l.journal_id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})
     order by j.created_at, j.id, l.line_no`);
   return rows.map((r) => ({ account: r.account, debit: exact(r.debit), credit: exact(r.credit), description: r.description }));
 }
@@ -79,8 +81,8 @@ export async function getRefund(ctx: TenantContext, id: string): Promise<RefundD
       memo: row.memo,
       cancelReason: row.cancel_reason,
       used: used.map((u) => ({ what: u.what.trim(), amount: exact(u.amount) })),
-      journal: await journalLines(tx, ctx.tenantId, [row.journal_id]),
-      reversal: await journalLines(tx, ctx.tenantId, [row.reversal_journal_id]),
+      journal: await journalLines(tx, ctx, [row.journal_id]),
+      reversal: await journalLines(tx, ctx, [row.reversal_journal_id]),
     };
   });
 }

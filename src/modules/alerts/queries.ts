@@ -126,7 +126,7 @@ const RUN: { [K in AlertKey]: Run<K> } = {
  * gets an empty list without the database being asked.
  */
 export async function getAlertLines(ctx: TenantContext, modules: ModuleState, today: string): Promise<AlertLine[]> {
-  const keys = alertKeysFor(ctx.role, modules);
+  const keys = alertKeysFor(ctx, modules);
   if (keys.length === 0) return [];
   const found = await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const run = <K extends AlertKey>(key: K) => (RUN[key] as Run<K>)(tx, ctx, today).then((counts) => [key, counts] as const);

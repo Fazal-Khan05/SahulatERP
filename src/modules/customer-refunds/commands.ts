@@ -43,7 +43,7 @@ export function sharedRefusal(code: string | undefined, date: string | null): Us
 }
 
 export function requireRefunder(ctx: TenantContext): void {
-  if (!can(ctx.role, "customer_refund.manage")) throw new UserError("Only the owner or an accountant pays money back to a customer.");
+  if (!can(ctx, "customer_refund.manage")) throw new UserError("Only the owner or an accountant pays money back to a customer.");
   if (ctx.branchIds !== null) throw new UserError("Refunds are recorded by someone who works in every branch.");
 }
 

@@ -11,7 +11,7 @@ import { reconcile, type BankLine, type BookLine, type Reconciliation } from "./
 // the auditor who work in every branch read statements and matches.
 
 export function requireReconcile(ctx: TenantContext): void {
-  if (!can(ctx.role, "cash_bank.read")) throw new UserError("Your role does not include cash and bank.");
+  if (!can(ctx, "cash_bank.read")) throw new UserError("Your role does not include cash and bank.");
   if (ctx.branchIds !== null) throw new UserError("A bank account is reconciled by someone who works across the whole company.");
 }
 

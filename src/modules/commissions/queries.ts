@@ -13,7 +13,7 @@ import { commissionPlanRates, commissionPlanTiers, commissionPlans, salesHierarc
 const d = (value: string | null | undefined) => new Decimal(value ?? "0");
 
 export function requireCommissionAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "commission.read")) throw new UserError("Your role does not include commission plans.");
+  if (!can(ctx, "commission.read")) throw new UserError("Your role does not include commission plans.");
 }
 
 export type Plan = {

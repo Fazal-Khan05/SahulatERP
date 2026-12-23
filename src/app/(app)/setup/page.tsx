@@ -49,7 +49,7 @@ async function Setup() {
       </>
     );
   }
-  if (!can(session.role, "setup.complete")) {
+  if (!can(session, "setup.complete")) {
     return (
       <>
         <PageHead title="Set up" />

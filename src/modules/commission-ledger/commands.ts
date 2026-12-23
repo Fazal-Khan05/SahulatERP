@@ -37,7 +37,7 @@ function refusal(error: unknown, date: string): UserError | null {
  * a later receipt, bounce or return clears it. Returns how many were approved.
  */
 export async function approveCommission(ctx: TenantContext, ids: unknown): Promise<{ approved: number }> {
-  if (!can(ctx.role, "commission.approve")) throw new UserError("Your role does not permit this action.");
+  if (!can(ctx, "commission.approve")) throw new UserError("Your role does not permit this action.");
   const list = Array.isArray(ids) ? ids : [];
   if (list.length === 0) throw new UserError("Choose the commission to approve.");
   if (list.length > 1000) throw new UserError("Approve at most 1,000 at a time.");
@@ -62,7 +62,7 @@ export async function payCommission(
   userId: unknown,
   raw: { date?: unknown; accountId?: unknown; note?: unknown },
 ): Promise<{ id: string; number: string; gross: Decimal; recovered: Decimal; amount: Decimal }> {
-  if (!can(ctx.role, "commission.pay")) throw new UserError("Your role does not permit this action.");
+  if (!can(ctx, "commission.pay")) throw new UserError("Your role does not permit this action.");
   if (!isUuid(userId)) throw new UserError("Choose who is paid.");
   if (!isIsoDate(raw.date)) throw new UserError("Enter the date of the payment.");
   const date = raw.date;

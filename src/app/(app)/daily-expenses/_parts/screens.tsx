@@ -80,7 +80,7 @@ export async function DailyExpensesScreen({ searchParams }: { searchParams: Sear
   const params = await searchParams;
   const today = todayIso(new Date());
   const range = readRange(first(params.from), first(params.to), today);
-  const keeper = can(session.role, "cash_bank.manage");
+  const keeper = can(session, "cash_bank.manage");
   const [choices, list] = await Promise.all([keeper ? getDailyChoices(session) : null, listDailyExpenses(session, range.from, range.to)]);
   const days = groupByDay(list.rows);
   const todays = days.find((day) => day.date === today) ?? null;
@@ -183,7 +183,7 @@ export async function DailyExpensesScreen({ searchParams }: { searchParams: Sear
 export async function ImportExpensesScreen() {
   const session = await requireTenant();
   const title = "Upload a sheet of expenses";
-  const why = closed(session) ?? (can(session.role, "cash_bank.manage") ? null : "Only the owner or an accountant enters the company's expenses.");
+  const why = closed(session) ?? (can(session, "cash_bank.manage") ? null : "Only the owner or an accountant enters the company's expenses.");
   if (why) return <Shut title={title} why={why} />;
   const choices = await getDailyChoices(session);
   const offered = branchChoices(session, choices.branches);

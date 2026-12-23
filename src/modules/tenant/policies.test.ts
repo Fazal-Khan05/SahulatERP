@@ -454,7 +454,8 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
   // it; so did a new transaction that borrowed that picture. Who is signed in can now be said
   // only in an ordinary transaction, where every statement sees the database as it is.
   it("lets nobody say who they are in a transaction that keeps an old picture of the database", async () => {
-    const direct = postgres(process.env.DATABASE_URL!, { max: 2 });
+    // As src/db/client.ts: the transaction pooler does not keep prepared statements.
+    const direct = postgres(process.env.DATABASE_URL!, { max: 2, prepare: false });
     try {
       for (const level of ["repeatable read", "serializable"] as const) {
         const refused = await direct.begin(`isolation level ${level}`, async (tx) => tx.savepoint((sp) => enterAs(sp, ownerA, tenantA)).then(() => "believed", (error: { code?: string; message?: string }) => `${error.code}: ${error.message}`));
@@ -484,7 +485,7 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
 
   it("believes who a transaction is only until that transaction ends", async () => {
     // One connection, so the second transaction is the same database session as the first.
-    const direct = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const direct = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
     try {
       const first = await direct.begin(async (tx) => {
         await enterAs(tx, ownerA, tenantA);
@@ -507,7 +508,7 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
 
   it("is not put off by rubbish a session left in the old settings", async () => {
     // A setting made for the whole session stays on a pooled connection for whoever comes next.
-    const direct = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const direct = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
     try {
       await direct`select set_config('app.user_id', 'not an id', false), set_config('app.tenant_id', 'x', false)`;
       const proven = await direct.begin(async (tx) => {
@@ -527,7 +528,7 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
   // wherever it came from: a row left by a transaction that was open while the migration went
   // in, say. (The row is written here as the owner of the database; the app's role cannot.)
   it("believes only what was proven, against a key that is still installed", async () => {
-    const direct = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const direct = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
     try {
       const [installed] = await admin<{ id: string }[]>`select id from app.identity_keys union all select id from app.identity_public_keys limit 1`;
       const seen = await direct.begin(async (tx) => {
@@ -856,8 +857,9 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
 
   it("lets the Data API roles call nothing in the app schema but the functions storage needs", async () => {
     // `authenticated` can reach the app schema (Supabase Storage's policies call app.storage_role,
-    // for the receipts of expenses, the three functions of drizzle/0046_daily_expenses.sql, and
-    // for the signed receipts of deliveries, the three of drizzle/0058_delivery_receipts.sql).
+    // for the receipts of expenses, the three functions of drizzle/0046_daily_expenses.sql, for
+    // the signed receipts of deliveries, the three of drizzle/0059_delivery_receipts.sql, and for a
+    // person's own permissions, app.storage_may of drizzle/0060_member_permissions.sql).
     // Every other function there must stay closed to it, including ones later steps add.
     const callable = await admin<{ role: string; name: string }[]>`
       select r.rolname as role, p.proname as name
@@ -867,7 +869,7 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
       where n.nspname = 'app' and has_function_privilege(r.rolname, p.oid, 'execute')
         and has_schema_privilege(r.rolname, n.oid, 'usage')
       order by 1, 2`;
-    expect(callable.map((f) => `${f.role}:${f.name}`)).toEqual(["authenticated:storage_delivery_out_of_reach", "authenticated:storage_delivery_reader", "authenticated:storage_delivery_writer", "authenticated:storage_receipt_out_of_reach", "authenticated:storage_receipt_reader", "authenticated:storage_receipt_writer", "authenticated:storage_role"]);
+    expect(callable.map((f) => `${f.role}:${f.name}`)).toEqual(["authenticated:storage_delivery_out_of_reach", "authenticated:storage_delivery_reader", "authenticated:storage_delivery_writer", "authenticated:storage_may", "authenticated:storage_receipt_out_of_reach", "authenticated:storage_receipt_reader", "authenticated:storage_receipt_writer", "authenticated:storage_role"]);
   });
 
   it("gives anon and authenticated nothing, and app_runtime no way to rewrite the audit log", async () => {
@@ -884,7 +886,8 @@ describe.skipIf(!hasDb)("row-level security as app_runtime", () => {
     expect(Object.fromEntries(runtime.map((r) => [r.table_name, r.privileges]))).toEqual({
       audit_log: "INSERT,SELECT",
       branches: "INSERT,SELECT",
-      invitations: "INSERT,SELECT",
+      // Made only by app.invite_member, which writes the log (0060).
+      invitations: "SELECT",
       memberships: "SELECT",
       tenants: "SELECT",
     });

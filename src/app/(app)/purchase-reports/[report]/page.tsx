@@ -32,7 +32,7 @@ async function PurchaseReport({ params, searchParams }: { params: Promise<{ repo
   const [{ report }, raw] = await Promise.all([params, searchParams]);
   if (!isPurchaseReportKey(report)) notFound();
   const about = PURCHASE_REPORTS[report];
-  const refused = !session.modules.purchasing ? "Purchasing is switched off for this company." : !can(session.role, about.permission) ? "Only an owner, an accountant or an auditor can see what is owed to suppliers." : null;
+  const refused = !session.modules.purchasing ? "Purchasing is switched off for this company." : !can(session, about.permission) ? "Only an owner, an accountant or an auditor can see what is owed to suppliers." : null;
   if (refused) {
     return (
       <>

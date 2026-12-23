@@ -45,7 +45,7 @@ function refusal(error: unknown): UserError | null {
  * there was is still the delivery's.
  */
 export async function keepDeliveryReceipt(ctx: TenantContext, store: Pick<ObjectStore, "put">, documentId: unknown, input: { name: unknown; bytes: Uint8Array }): Promise<{ id: string }> {
-  if (!can(ctx.role, "delivery.manage")) throw new UserError(NOT_YOURS);
+  if (!can(ctx, "delivery.manage")) throw new UserError(NOT_YOURS);
   if (!isUuid(documentId)) throw new UserError(NOT_FOUND);
   const name = fileNameSchema.safeParse(input.name);
   if (!name.success) throw new UserError(firstIssue(name.error));
@@ -80,7 +80,7 @@ export async function keepDeliveryReceipt(ctx: TenantContext, store: Pick<Object
 
 /** Takes the photo off a delivery. It is kept, with its file, out of everyone's sight but the owner's and the auditor's. */
 export async function removeDeliveryReceipt(ctx: TenantContext, documentId: unknown, receiptId: unknown): Promise<void> {
-  if (!can(ctx.role, "delivery.manage")) throw new UserError(NOT_YOURS);
+  if (!can(ctx, "delivery.manage")) throw new UserError(NOT_YOURS);
   if (!isUuid(documentId) || !isUuid(receiptId)) throw new UserError(NOT_FOUND);
   try {
     await withTenant(ctx.userId, ctx.tenantId, (tx) => tx.execute(sql`select app.remove_delivery_receipt(${documentId}::uuid, ${receiptId}::uuid)`));

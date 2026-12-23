@@ -42,7 +42,7 @@ export async function getTimeline(ctx: TenantContext & { email: string }, docume
           .orderBy(asc(salesDocuments.createdAt)),
         // The database shows a member their own membership, and an owner or an auditor everyone's.
         tx.select({ userId: memberships.userId, email: memberships.email }).from(memberships).where(eq(memberships.tenantId, ctx.tenantId)),
-        can(ctx.role, "sales.read") ? tx.execute<{ user_id: string; email: string }>(sql`select user_id, email from app.sales_people()`) : Promise.resolve([]),
+        can(ctx, "sales.read") ? tx.execute<{ user_id: string; email: string }>(sql`select user_id, email from app.sales_people()`) : Promise.resolve([]),
       ]);
       return { row, into, members, team };
     }),

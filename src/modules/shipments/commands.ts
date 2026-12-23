@@ -16,7 +16,7 @@ import { shipmentReceipts, shipments } from "./schema";
 // shipment are not the app's: each command only asks the database's own function.
 
 function requirePermission(ctx: TenantContext, permission: Permission, refusal: string): void {
-  if (!can(ctx.role, permission)) throw new UserError(refusal);
+  if (!can(ctx, permission)) throw new UserError(refusal);
 }
 
 const ONLY_BOOKS = "Only an owner or an accountant can work on shipments.";

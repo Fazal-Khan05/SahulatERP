@@ -15,6 +15,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "member.invite": "Invited a member",
   "member.add": "Was added as a member",
   "member.change": "Changed a member's role or branches",
+  "member.access": "Changed what a member may see and do",
+  "invitation.cancel": "Cancelled an invitation",
   "member.deactivate": "Deactivated a member",
   "member.reactivate": "Let a member back in",
   "stock_branch_transfer.send": "Sent stock to another branch",

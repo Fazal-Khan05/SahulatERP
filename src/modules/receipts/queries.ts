@@ -15,7 +15,7 @@ import { receipts } from "./schema";
 // those tables directly.
 
 export function requireReceiptAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "receipt.read")) throw new UserError("Your role does not include receipts.");
+  if (!can(ctx, "receipt.read")) throw new UserError("Your role does not include receipts.");
 }
 
 export const RECEIPT_LIST_LIMIT = 200;

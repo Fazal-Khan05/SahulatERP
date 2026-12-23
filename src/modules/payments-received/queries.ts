@@ -74,7 +74,7 @@ const takenBack = (rows: readonly SumsRow[]) => ({ count: rows.reduce((total, ro
 
 /** What was paid back to customers in the same days, of the same customers, for those who may read refunds. By whichever method: a customer who paid by cheque is paid back in cash or from the bank. */
 async function refunds(tx: Tx, ctx: TenantContext, filter: ReceivedFilter): Promise<Pick<Context, "refunded" | "refundsHidden">> {
-  if (!can(ctx.role, "customer_refund.read") || ctx.branchIds !== null) return { refunded: null, refundsHidden: "role" };
+  if (!can(ctx, "customer_refund.read") || ctx.branchIds !== null) return { refunded: null, refundsHidden: "role" };
   if (filter.branchId !== null) return { refunded: null, refundsHidden: "branch" };
   const { from, to } = openedPeriod(filter);
   const [row] = await tx.execute<{ amount: string }>(sql`

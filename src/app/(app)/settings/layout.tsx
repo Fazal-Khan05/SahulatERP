@@ -20,10 +20,10 @@ export default function SettingsLayout({ children }: LayoutProps<"/settings">) {
 
 // Only the parts of settings this role may open.
 async function Tabs() {
-  const { role } = await requireTenant();
+  const session = await requireTenant();
   return (
     <>
-      {can(role, "settings.read") ? (
+      {can(session, "settings.read") ? (
         <>
           <TabLink href="/settings" exact>
             General
@@ -32,18 +32,18 @@ async function Tabs() {
           <TabLink href="/settings/printing">Printing</TabLink>
         </>
       ) : null}
-      {can(role, "sales_team.read") ? <TabLink href="/settings/sales-team">Sales team</TabLink> : null}
-      {can(role, "currency.read") ? <TabLink href="/settings/currencies">Currencies</TabLink> : null}
-      {can(role, "tax.read") ? <TabLink href="/settings/tax">Tax</TabLink> : null}
-      {can(role, "account.read") ? <TabLink href="/settings/accounts">Accounts</TabLink> : null}
-      {can(role, "opening.read") ? <TabLink href="/settings/opening-balances">Opening balances</TabLink> : null}
-      {can(role, "opening.manage") ? <TabLink href="/settings/import">Import data</TabLink> : null}
-      {can(role, "period.read") ? <TabLink href="/settings/periods">Fiscal periods</TabLink> : null}
+      {can(session, "sales_team.read") ? <TabLink href="/settings/sales-team">Sales team</TabLink> : null}
+      {can(session, "currency.read") ? <TabLink href="/settings/currencies">Currencies</TabLink> : null}
+      {can(session, "tax.read") ? <TabLink href="/settings/tax">Tax</TabLink> : null}
+      {can(session, "account.read") ? <TabLink href="/settings/accounts">Accounts</TabLink> : null}
+      {can(session, "opening.read") ? <TabLink href="/settings/opening-balances">Opening balances</TabLink> : null}
+      {can(session, "opening.manage") ? <TabLink href="/settings/import">Import data</TabLink> : null}
+      {can(session, "period.read") ? <TabLink href="/settings/periods">Fiscal periods</TabLink> : null}
       <TabLink href="/settings/branches">Branches</TabLink>
-      {can(role, "member.read") ? <TabLink href="/settings/members">Members</TabLink> : null}
-      {can(role, "file.read") ? <TabLink href="/settings/files">Files</TabLink> : null}
-      {can(role, "audit.read") ? <TabLink href="/settings/activity">Activity</TabLink> : null}
-      {can(role, "audit.read") ? <TabLink href="/settings/sign-ins">Sign-ins</TabLink> : null}
+      {can(session, "member.read") || can(session, "member.invite") ? <TabLink href="/settings/members">Members</TabLink> : null}
+      {can(session, "file.read") ? <TabLink href="/settings/files">Files</TabLink> : null}
+      {can(session, "audit.read") ? <TabLink href="/settings/activity">Activity</TabLink> : null}
+      {can(session, "audit.read") ? <TabLink href="/settings/sign-ins">Sign-ins</TabLink> : null}
     </>
   );
 }

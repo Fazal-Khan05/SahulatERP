@@ -19,7 +19,7 @@ const dn = (value: string | null | undefined) => (value === null || value === un
 export const WHOLE_COMPANY_ONLY = "The sales tax return covers the whole company, so it is not shown to a member limited to some branches.";
 
 export function requireTaxReturn(ctx: TenantContext): void {
-  if (!can(ctx.role, "tax_return.read")) throw new UserError("Only an owner, an accountant or an auditor can see the sales tax return.");
+  if (!can(ctx, "tax_return.read")) throw new UserError("Only an owner, an accountant or an auditor can see the sales tax return.");
   if (ctx.branchIds !== null) throw new UserError(WHOLE_COMPANY_ONLY);
 }
 
@@ -140,7 +140,7 @@ export async function getTaxReturn(ctx: TenantContext, period: ReturnPeriod): Pr
 
 /** Sets the province the company supplies from. Written by the owner or an accountant. */
 export async function setReturnProvince(ctx: TenantContext, province: unknown): Promise<void> {
-  if (!can(ctx.role, "tax_return.settings")) throw new UserError("Only an owner or an accountant can set the province.");
+  if (!can(ctx, "tax_return.settings")) throw new UserError("Only an owner or an accountant can set the province.");
   if (ctx.branchIds !== null) throw new UserError(WHOLE_COMPANY_ONLY);
   if (typeof province !== "string" || !(PROVINCES as readonly string[]).includes(province)) throw new UserError("Choose a province.");
   const chosen = province as Province;

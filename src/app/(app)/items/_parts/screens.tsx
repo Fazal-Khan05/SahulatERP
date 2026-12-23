@@ -21,7 +21,7 @@ const SELECT = "h-8 w-full min-w-0 rounded-lg border border-input bg-card px-2 t
 /** Why this person may not open the item screens, or null when they may. Items belong to Stock. */
 function refusal(session: { role: MemberRole; modules: ModuleState }): string | null {
   if (!session.modules.inventory) return "Items are part of Inventory, which is switched off for this company.";
-  return can(session.role, "item.read") ? null : "Your role does not include the item list.";
+  return can(session, "item.read") ? null : "Your role does not include the item list.";
 }
 
 function Refused({ reason }: { reason: string }) {
@@ -55,7 +55,7 @@ export async function ItemListScreen({ searchParams }: { searchParams: Promise<R
     return <Refused reason="The list could not be loaded. Please try again." />;
   }
   const { rows, more } = listed;
-  const manager = can(session.role, "item.manage");
+  const manager = can(session, "item.manage");
 
   return (
     <>
@@ -217,7 +217,7 @@ export async function ItemNewScreen() {
   const session = await requireTenant();
   const refused = refusal(session);
   if (refused) return <Refused reason={refused} />;
-  if (!can(session.role, "item.manage")) {
+  if (!can(session, "item.manage")) {
     return (
       <>
         <PageHead title="New item" sub={<Link href="/items">Back to items</Link>} />
@@ -322,7 +322,7 @@ export async function ItemDetailScreen({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const [found, setup] = await Promise.all([getItem(session, id), getItemSetup(session)]);
   if (!found) notFound();
-  const manager = can(session.role, "item.manage");
+  const manager = can(session, "item.manage");
   const archived = found.archivedAt !== null;
   return (
     <>
@@ -332,7 +332,7 @@ export async function ItemDetailScreen({ params }: { params: Promise<{ id: strin
           <>
             <Link href="/items">Back to items</Link>
             {archived ? <span data-testid="archived-note"> · Archived</span> : null}
-            {session.modules.sales && can(session.role, "sales_report.read") ? (
+            {session.modules.sales && can(session, "sales_report.read") ? (
               <>
                 {" · "}
                 <Link href={`/sales-reports/product-summary?item=${found.id}`}>Product summary</Link>
@@ -373,7 +373,7 @@ export async function ItemUnitsScreen() {
   const refused = refusal(session);
   if (refused) return <Refused reason={refused} />;
   const setup = await getItemSetup(session);
-  const manager = can(session.role, "item.manage");
+  const manager = can(session, "item.manage");
   return (
     <>
       <PageHead title="Units and categories" sub={<Link href="/items">Back to items</Link>} />
@@ -429,7 +429,7 @@ export async function ItemImportScreen() {
   return (
     <>
       <PageHead title="Import items" sub={<Link href="/items">Back to items</Link>} />
-      {can(session.role, "item.manage") ? (
+      {can(session, "item.manage") ? (
         <Card className="max-w-3xl">
           <div className="mb-4 flex flex-col gap-2 text-sm text-muted-foreground">
             <p>

@@ -22,7 +22,7 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 
 export async function PeriodCloseScreen({ searchParams }: { searchParams: Search }) {
   const session = await requireTenant();
-  if (!can(session.role, "period_close.read")) {
+  if (!can(session, "period_close.read")) {
     return (
       <>
         <PageHead title="Period close" />
@@ -46,9 +46,9 @@ export async function PeriodCloseScreen({ searchParams }: { searchParams: Search
   const lines = month ? await getChecklist(session, month) : [];
   const waiting = lines.filter((line) => !line.done).length;
   const years = yearStates(periods, closes, today).reverse();
-  const owner = can(session.role, "period.manage");
-  const closer = can(session.role, "year_close.post");
-  const undoer = can(session.role, "year_close.undo");
+  const owner = can(session, "period.manage");
+  const closer = can(session, "year_close.post");
+  const undoer = can(session, "year_close.undo");
   const closeLines = await Promise.all(years.map((year) => (year.close ? getJournalLines(session, year.close.journalId) : Promise.resolve([]))));
 
   return (

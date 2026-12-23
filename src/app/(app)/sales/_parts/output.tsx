@@ -28,13 +28,13 @@ type Document = SalesDocument & { madeFrom: { kind: SalesDocument["kind"]; numbe
  */
 export async function DocumentOutput({ session, document }: { session: TenantSession; document: Document }) {
   const numbered = document.number !== null && printable(document.status);
-  const emailer = numbered && document.status === "submitted" && can(session.role, "sales.email");
+  const emailer = numbered && document.status === "submitted" && can(session, "sales.email");
   // A posted invoice can also be shared by WhatsApp, by whoever can read it: a message typed into
   // WhatsApp, sent by the person themselves, with no file or public link.
   const sharer = document.kind === "invoice" && document.status === "submitted" && document.number !== null;
   const [events, customerEmail, customerPhone] = await Promise.all([getTimeline(session, document), emailer ? getCustomerEmail(session, document.customerId) : null, sharer ? getCustomerPhone(session, document.customerId) : null]);
   const sender = emailer ? mailSenderFromEnvironment() : null;
-  const settler = can(session.role, "sales.email");
+  const settler = can(session, "sales.email");
   const title = printTitle(document.kind, document.taxed);
   const draft =
     emailer && document.number

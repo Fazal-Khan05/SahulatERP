@@ -7,26 +7,26 @@ const all = resolveModules({});
 
 describe("alertKeysFor", () => {
   it("shows a role only what it can already read", () => {
-    expect(alertKeysFor("owner", all)).toEqual(["reorder", "overdue", "cheques", "promises", "bills", "orders", "draft-invoices", "draft-bills", "draft-counts"]);
-    expect(alertKeysFor("warehouse_manager", all)).toEqual(["reorder", "draft-counts"]);
-    expect(alertKeysFor("salesperson", all)).toEqual(["orders", "draft-invoices"]);
-    expect(alertKeysFor("recovery_officer", all)).toEqual(["overdue", "cheques", "promises"]);
-    expect(alertKeysFor("sales_manager", all)).toEqual(["reorder", "overdue", "promises", "orders", "draft-invoices"]);
+    expect(alertKeysFor({ role: "owner" }, all)).toEqual(["reorder", "overdue", "cheques", "promises", "bills", "orders", "draft-invoices", "draft-bills", "draft-counts"]);
+    expect(alertKeysFor({ role: "warehouse_manager" }, all)).toEqual(["reorder", "draft-counts"]);
+    expect(alertKeysFor({ role: "salesperson" }, all)).toEqual(["orders", "draft-invoices"]);
+    expect(alertKeysFor({ role: "recovery_officer" }, all)).toEqual(["overdue", "cheques", "promises"]);
+    expect(alertKeysFor({ role: "sales_manager" }, all)).toEqual(["reorder", "overdue", "promises", "orders", "draft-invoices"]);
   });
 
   it("shows nothing to the payroll administrator", () => {
-    expect(alertKeysFor("payroll_administrator", all)).toEqual([]);
+    expect(alertKeysFor({ role: "payroll_administrator" }, all)).toEqual([]);
   });
 
   it("drops the lines of a module that is switched off", () => {
     const noStock = resolveModules({ sales: false, collections: false, commissions: false, inventory: false, imports: false, purchasing: false });
-    expect(alertKeysFor("owner", noStock)).toEqual([]);
-    expect(alertKeysFor("owner", resolveModules({ collections: false, commissions: false }))).not.toContain("overdue");
+    expect(alertKeysFor({ role: "owner" }, noStock)).toEqual([]);
+    expect(alertKeysFor({ role: "owner" }, resolveModules({ collections: false, commissions: false }))).not.toContain("overdue");
   });
 
   it("never offers a line to a role the database would refuse", () => {
     for (const role of MEMBER_ROLES) {
-      const keys = alertKeysFor(role, all);
+      const keys = alertKeysFor({ role }, all);
       expect(keys.includes("overdue")).toBe(["owner", "accountant", "auditor", "recovery_officer", "sales_manager"].includes(role));
       expect(keys.includes("bills")).toBe(["owner", "accountant", "auditor"].includes(role));
     }

@@ -51,7 +51,7 @@ const READ_REFUSALS = {
 } as const;
 
 export function requireStockAccess(ctx: TenantContext, permission: keyof typeof READ_REFUSALS = "stock.read"): void {
-  if (!can(ctx.role, permission)) throw new UserError(READ_REFUSALS[permission]);
+  if (!can(ctx, permission)) throw new UserError(READ_REFUSALS[permission]);
 }
 
 export const STOCK_LIST_LIMIT = 200;
@@ -426,7 +426,7 @@ export async function listStockCounts(ctx: TenantContext): Promise<{ rows: Stock
 
 /** Counts that are finished and wait for an owner or an accountant to post them, oldest first. */
 export async function listCountsToPost(ctx: TenantContext): Promise<StockCountRow[]> {
-  if (!can(ctx.role, "stock_count.post")) return [];
+  if (!can(ctx, "stock_count.post")) return [];
   const found = await withTenant(ctx.userId, ctx.tenantId, (tx) => selectCountRows(tx, ctx.tenantId, "submitted"));
   return found.slice(0, STOCK_LIST_LIMIT).reverse();
 }

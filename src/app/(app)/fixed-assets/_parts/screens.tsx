@@ -29,7 +29,7 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 const money = (value: Decimal) => formatAmount(value);
 
 const closed = (session: Session) =>
-  !can(session.role, "fixed_asset.read")
+  !can(session, "fixed_asset.read")
     ? "Only an owner, an accountant or an auditor can see the fixed assets."
     : session.branchIds !== null
       ? "The fixed assets are kept by someone who works in every branch."
@@ -72,7 +72,7 @@ export async function AssetsScreen() {
   const session = await requireTenant();
   const why = closed(session);
   if (why) return <Shut title="Fixed assets" why={why} />;
-  const manager = can(session.role, "fixed_asset.manage");
+  const manager = can(session, "fixed_asset.manage");
   const [assets, waiting, categories] = await Promise.all([listAssets(session), listUnregistered(session), listCategories(session)]);
   return (
     <>
@@ -182,7 +182,7 @@ export async function AssetsScreen() {
 
 export async function NewAssetScreen({ searchParams }: { searchParams: Search }) {
   const session = await requireTenant();
-  const why = closed(session) ?? (can(session.role, "fixed_asset.manage") ? null : "Only an owner or an accountant puts an asset on the register.");
+  const why = closed(session) ?? (can(session, "fixed_asset.manage") ? null : "Only an owner or an accountant puts an asset on the register.");
   if (why) return <Shut title="Put an asset on the register" why={why} />;
   const raw = await searchParams;
   const source = await getUnregistered(session, one(raw.journal) ?? "", one(raw.account) ?? "");
@@ -258,7 +258,7 @@ export async function AssetScreen({ params }: { params: Promise<{ id: string }> 
   if (why) return <Shut title="Fixed asset" why={why} />;
   const asset = await getAsset(session, (await params).id);
   if (!asset) notFound();
-  const manager = can(session.role, "fixed_asset.manage");
+  const manager = can(session, "fixed_asset.manage");
   const accounts = manager && asset.status === "active" ? (await listCashBankAccounts(session)).filter((a) => !a.archived) : [];
   const monthly = monthlyDepreciation({ cost: asset.cost, residual: asset.residual, lifeMonths: asset.lifeMonths, depreciationBefore: asset.depreciationBefore, startsOn: asset.startsOn });
   const charged = asset.charges.some((c) => c.status === "posted");
@@ -399,7 +399,7 @@ export async function DepreciationScreen() {
   const session = await requireTenant();
   const why = closed(session);
   if (why) return <Shut title="Depreciation" why={why} />;
-  const manager = can(session.role, "fixed_asset.manage");
+  const manager = can(session, "fixed_asset.manage");
   const today = todayIso(new Date());
   const [runs, months] = await Promise.all([listRuns(session), manager ? listRunnableMonths(session, today) : []]);
   const latest = runs.find((run) => run.status === "posted") ?? null;
@@ -499,7 +499,7 @@ export async function CategoriesScreen() {
   const session = await requireTenant();
   const why = closed(session);
   if (why) return <Shut title="Asset categories" why={why} />;
-  const manager = can(session.role, "fixed_asset.manage");
+  const manager = can(session, "fixed_asset.manage");
   const [categories, accounts] = await Promise.all([listCategories(session), manager ? listCategoryAccounts(session) : { assets: [], expenses: [] }]);
   return (
     <>

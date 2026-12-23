@@ -11,7 +11,7 @@ import type { BillOwed, ChequeFilter, ChequeStatus, OpeningOwed, PaymentStatus }
 // the books, in the branches they work in.
 
 export function requirePaymentAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "supplier_payment.read")) throw new UserError("Your role does not include supplier payments.");
+  if (!can(ctx, "supplier_payment.read")) throw new UserError("Your role does not include supplier payments.");
 }
 
 const d = (value: string | null) => new Decimal(value ?? "0");

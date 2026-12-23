@@ -12,7 +12,7 @@ export async function GET(_: Request, { params }: RouteContext<"/payroll/runs/[i
   const { id } = await params;
   const user = await getSessionUser();
   const session = user ? await getTenantSession() : null;
-  if (!session || !session.modules.payroll || session.branchIds !== null || !(can(session.role, "payroll.manage") || can(session.role, "payroll_run.pay"))) return plain(404, "Not found");
+  if (!session || !session.modules.payroll || session.branchIds !== null || !(can(session, "payroll.manage") || can(session, "payroll_run.pay"))) return plain(404, "Not found");
   try {
     const file = await getBankFile(session, id);
     if (!file) return plain(404, "Not found");

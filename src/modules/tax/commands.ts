@@ -67,7 +67,7 @@ export async function addTaxCategory(
     legalReference: unknown;
   },
 ): Promise<{ id: string }> {
-  if (!can(ctx.role, "tax.manage")) throw new UserError(NOT_ALLOWED);
+  if (!can(ctx, "tax.manage")) throw new UserError(NOT_ALLOWED);
   const name = taxCategoryNameSchema.safeParse(raw.name);
   if (!name.success) throw new UserError(firstIssue(name.error));
   const kind = taxCategoryKindSchema.safeParse(raw.kind);
@@ -117,7 +117,7 @@ export async function setTaxRate(
   ctx: TenantContext,
   raw: { categoryId: unknown; effectiveFrom: unknown; rate: unknown; furtherTaxRate: unknown; legalReference: unknown },
 ): Promise<{ id: string }> {
-  if (!can(ctx.role, "tax.manage")) throw new UserError(NOT_ALLOWED);
+  if (!can(ctx, "tax.manage")) throw new UserError(NOT_ALLOWED);
   if (!isUuid(raw.categoryId)) throw new UserError("Choose a category.");
   const categoryId = raw.categoryId;
   const input = rateInput(raw);
@@ -184,7 +184,7 @@ export async function setWithholdingRate(
   ctx: TenantContext,
   raw: { code: unknown; effectiveFrom: unknown; rate: unknown; rateNonAtl: unknown; legalReference: unknown },
 ): Promise<{ id: string }> {
-  if (!can(ctx.role, "tax.manage")) throw new UserError(NOT_ALLOWED);
+  if (!can(ctx, "tax.manage")) throw new UserError(NOT_ALLOWED);
   const code = withholdingCodeSchema.safeParse(raw.code);
   if (!code.success) throw new UserError(firstIssue(code.error));
   if (!isIsoDate(raw.effectiveFrom)) throw new UserError("Enter the date the rate applies from.");

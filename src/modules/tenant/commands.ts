@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { audit, enterTenant, isUuid, withTenant } from "@/db";
 import { UserError, pgCode } from "@/lib/errors";
 import { isColour } from "@/modules/letterhead/rules";
@@ -14,14 +14,18 @@ import {
   companyNameSchema,
   firstIssue,
   inviteSchema,
+  mayBeInviter,
+  memberAccessSchema,
   memberChangeSchema,
   productNameSchema,
+  readLimits,
   resolveModules,
+  rolesToGive,
   type MembershipSummary,
   type ModuleKey,
   type TenantContext,
 } from "./rules";
-import { branches, invitations, memberships, modulesEnabled, settings } from "./schema";
+import { branches, modulesEnabled, settings } from "./schema";
 
 // The transactional handlers. Each one checks the role, makes its change and writes its audit
 // row in a single transaction, so neither is ever stored without the other.
@@ -47,7 +51,7 @@ export async function createCompany(user: { id: string; email: string }, rawName
 }
 
 export async function createBranch(ctx: TenantContext, rawName: unknown): Promise<{ id: string; name: string }> {
-  if (!can(ctx.role, "branch.create")) throw new UserError("Only an owner can add a branch.");
+  if (!can(ctx, "branch.create")) throw new UserError("Only an owner can add a branch.");
   const name = branchNameSchema.safeParse(rawName);
   if (!name.success) throw new UserError(firstIssue(name.error));
   try {
@@ -66,54 +70,51 @@ export async function createBranch(ctx: TenantContext, rawName: unknown): Promis
 }
 
 /**
- * Records an invitation. The account itself is created by `npm run invites:send`, which holds the
+ * Records an invitation. An owner may invite anyone; a person with the owner's tick only someone
+ * who gets no role, branch or area they do not have themselves. The database's own function
+ * checks all of that again, cuts the areas to theirs and writes the audit row
+ * (drizzle/0060_member_permissions.sql). The account itself is created by `npm run invites:send`, which holds the
  * service-role key; the web app never does.
  */
 export async function inviteMember(ctx: TenantContext, raw: unknown): Promise<{ id: string }> {
-  if (!can(ctx.role, "member.invite")) throw new UserError("Only an owner can invite members.");
+  if (!can(ctx, "member.invite")) throw new UserError("Only an owner, or someone the owner allows, can invite people.");
   const input = inviteSchema.safeParse(raw);
   if (!input.success) throw new UserError(firstIssue(input.error));
-  const { email, role, branchIds } = input.data;
+  const { email, role, branchIds, choices } = input.data;
+  if (!rolesToGive(ctx.role).includes(role)) throw new UserError(MORE_THAN_MINE);
+  const read = readLimits(role, choices ?? {}, ctx);
+  if (!read.ok) throw new UserError(read.reason);
   try {
     return await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
-      if (branchIds) {
-        // Only this company's branches come back, so an id from another company is simply not found.
-        const found = await tx
-          .select({ id: branches.id })
-          .from(branches)
-          .where(and(eq(branches.tenantId, ctx.tenantId), inArray(branches.id, branchIds)));
-        if (found.length !== new Set(branchIds).size) throw new UserError("Choose branches from this company.");
-      }
-      const existing = await tx
-        .select({ userId: memberships.userId })
-        .from(memberships)
-        .where(and(eq(memberships.tenantId, ctx.tenantId), eq(memberships.email, email)));
-      if (existing.length > 0) throw new UserError("This person is already a member.");
-      const [row] = await tx
-        .insert(invitations)
-        .values({ tenantId: ctx.tenantId, email, role, branchIds, createdBy: ctx.userId })
-        .returning({ id: invitations.id });
-      await audit(tx, ctx, {
-        action: "member.invite",
-        entity: "invitation",
-        entityId: row.id,
-        after: { email, role, branchIds },
-      });
-      return row;
+      const [row] = await tx.execute<{ id: string }>(
+        sql`select app.invite_member(${email}, ${role}::public.member_role, ${branchIds === null ? null : `{${branchIds.join(",")}}`}::uuid[], ${read.limits === null ? null : JSON.stringify(read.limits)}::jsonb) as id`,
+      );
+      return { id: row.id };
     });
   } catch (error) {
-    if (pgCode(error) === UNIQUE_VIOLATION) throw new UserError("This person already has a pending invitation.");
+    const code = pgCode(error);
+    if (code === UNIQUE_VIOLATION) throw new UserError("This person already has a pending invitation.");
+    if (code === "SE512") throw new UserError(MORE_THAN_MINE);
+    if (code === "SE513") throw new UserError(ctx.branchIds === null ? "Choose branches from this company." : "Choose from the branches you work in.");
+    if (code === "SE514") throw new UserError("This person is already a member.");
+    if (code === "42501") throw new UserError("Only an owner, or someone the owner allows, can invite people.");
     throw error;
   }
 }
+
+const MORE_THAN_MINE = "You can only invite someone to a role that does no more than yours.";
 
 /** What to tell an owner whose change to a member the database refused, or null for anything unexpected. */
 function memberRefusal(error: unknown): UserError | null {
   const code = pgCode(error);
   if (code === "SE081") return new UserError("That person is not a member of this company.");
-  if (code === "SE082") return new UserError("You cannot change your own role or branches, or deactivate yourself. Another owner can.");
+  if (code === "SE082") return new UserError("You cannot change your own role, branches or permissions, or deactivate yourself. Another owner can.");
   if (code === "SE083") return new UserError("The company must keep at least one active owner. Make someone else an owner first.");
   if (code === "SE084") return new UserError("Choose a role, and branches of this company or every branch. An owner always has every branch.");
+  if (code === "SE510") return new UserError("Nobody can be given more than their role has. Open the page again.");
+  if (code === "SE511") return new UserError("An owner can always do everything.");
+  if (code === "SE515") return new UserError("This person's role has changed since you opened this page. Open it again.");
+  if (code === "SE512") return new UserError("An auditor only looks, so cannot invite people.");
   if (code === "42501") return new UserError("Only an owner can change members.");
   return null;
 }
@@ -124,7 +125,7 @@ function memberRefusal(error: unknown): UserError | null {
  * writes the audit row with before and after. Changing nothing writes nothing.
  */
 export async function changeMember(ctx: TenantContext, raw: unknown): Promise<void> {
-  if (!can(ctx.role, "member.manage")) throw new UserError("Only an owner can change members.");
+  if (!can(ctx, "member.manage")) throw new UserError("Only an owner can change members.");
   const input = memberChangeSchema.safeParse(raw);
   if (!input.success) throw new UserError(firstIssue(input.error));
   const { userId, role, branchIds } = input.data;
@@ -144,7 +145,7 @@ export async function changeMember(ctx: TenantContext, raw: unknown): Promise<vo
  * nothing for them in it (see drizzle/0050_branch_transfers_members.sql).
  */
 export async function setMemberActive(ctx: TenantContext, rawUserId: unknown, active: boolean): Promise<void> {
-  if (!can(ctx.role, "member.manage")) throw new UserError("Only an owner can change members.");
+  if (!can(ctx, "member.manage")) throw new UserError("Only an owner can change members.");
   // Arguments bound to a server action come back from the browser as it sent them.
   if (typeof active !== "boolean") throw new UserError("Choose whether the member is active.");
   if (!isUuid(rawUserId)) throw new UserError("Choose a member from the list.");
@@ -152,6 +153,30 @@ export async function setMemberActive(ctx: TenantContext, rawUserId: unknown, ac
   if (userId === ctx.userId) throw new UserError("You cannot deactivate yourself. Another owner can.");
   try {
     await withTenant(ctx.userId, ctx.tenantId, (tx) => tx.execute(sql`select app.set_member_active(${userId}::uuid, ${active})`));
+  } catch (error) {
+    throw memberRefusal(error) ?? error;
+  }
+}
+
+/**
+ * Saves what one person may see and do, area by area, and whether they may invite people. Only an
+ * owner does this, and never to themselves or to another owner. It counts from the person's next
+ * click. Changing nothing writes nothing.
+ */
+export async function setMemberAccess(ctx: TenantContext, raw: unknown): Promise<void> {
+  if (!can(ctx, "member.manage")) throw new UserError("Only an owner can change members.");
+  const input = memberAccessSchema.safeParse(raw);
+  if (!input.success) throw new UserError(firstIssue(input.error));
+  const { userId, role, choices, mayInvite } = input.data;
+  if (userId === ctx.userId) throw new UserError("You cannot change your own permissions. Another owner can.");
+  if (role === "owner") throw new UserError("An owner can always do everything.");
+  if (mayInvite && !mayBeInviter(role)) throw new UserError("An auditor only looks, so cannot invite people.");
+  const read = readLimits(role, choices);
+  if (!read.ok) throw new UserError(read.reason);
+  try {
+    await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
+      await tx.execute(sql`select app.set_member_access(${userId}::uuid, ${role}::public.member_role, ${read.limits === null ? null : JSON.stringify(read.limits)}::jsonb, ${mayInvite})`);
+    });
   } catch (error) {
     throw memberRefusal(error) ?? error;
   }
@@ -167,7 +192,7 @@ export async function updateBranding(
   ctx: TenantContext,
   input: { productName: unknown; logo?: Uint8Array | null; logoAccent?: unknown },
 ): Promise<void> {
-  if (!can(ctx.role, "branding.update")) throw new UserError("Only an owner can change these settings.");
+  if (!can(ctx, "branding.update")) throw new UserError("Only an owner can change these settings.");
   const name = productNameSchema.safeParse(input.productName);
   if (!name.success) throw new UserError(firstIssue(name.error));
 
@@ -220,7 +245,7 @@ export async function updateBranding(
 
 /** Switches a module on or off for the company, within the dependency rules. */
 export async function setModuleEnabled(ctx: TenantContext, rawModule: unknown, enabled: boolean): Promise<void> {
-  if (!can(ctx.role, "module.update")) throw new UserError("Only an owner can switch modules.");
+  if (!can(ctx, "module.update")) throw new UserError("Only an owner can switch modules.");
   if (typeof rawModule !== "string" || !(MODULES as readonly string[]).includes(rawModule)) {
     throw new UserError("That module does not exist.");
   }

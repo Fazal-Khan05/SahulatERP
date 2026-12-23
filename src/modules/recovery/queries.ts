@@ -19,7 +19,7 @@ import { customerFollowUps } from "./schema";
 const d = (value: string | null | undefined) => new Decimal(value ?? "0");
 
 export function requireRecoveryAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "recovery.read")) throw new UserError("Your role does not include recovery.");
+  if (!can(ctx, "recovery.read")) throw new UserError("Your role does not include recovery.");
 }
 
 type OpenRow = { customer_id: string; code: string | null; name: string; kind: string; item_id: string; number: string | null; document_date: string; due_date: string; total: string; settled: string; outstanding: string };
@@ -62,7 +62,7 @@ export async function listCustomerAgeing(ctx: TenantContext, today: string): Pro
  */
 export async function getReceivablesInBooks(ctx: TenantContext): Promise<Decimal | null> {
   requireRecoveryAccess(ctx);
-  if (!can(ctx.role, "report.read") || ctx.branchIds !== null) return null;
+  if (!can(ctx, "report.read") || ctx.branchIds !== null) return null;
   const [row] = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx.execute<{ balance: string }>(sql`
       select coalesce(sum(l.debit - l.credit), 0)::text as balance

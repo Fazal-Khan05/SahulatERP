@@ -21,8 +21,8 @@ describe("the filter", () => {
   it("knows its reports, and a salesperson is not among the readers", () => {
     expect(isSalesReportKey("sales-by-city")).toBe(true);
     expect(isSalesReportKey("trial-balance")).toBe(false);
-    expect(["owner", "accountant", "auditor", "sales_manager"].every((role) => can(role as never, SALES_REPORT_PERMISSION))).toBe(true);
-    expect(["salesperson", "warehouse_manager", "recovery_officer"].some((role) => can(role as never, SALES_REPORT_PERMISSION))).toBe(false);
+    expect(["owner", "accountant", "auditor", "sales_manager"].every((role) => can({ role: role as never }, SALES_REPORT_PERMISSION))).toBe(true);
+    expect(["salesperson", "warehouse_manager", "recovery_officer"].some((role) => can({ role: role as never }, SALES_REPORT_PERMISSION))).toBe(false);
   });
 
   it("writes a month in words", () => {

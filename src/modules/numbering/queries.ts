@@ -20,7 +20,7 @@ export async function listFiscalPeriods(ctx: TenantContext): Promise<FiscalPerio
 
 /** The counters behind document numbers: the next number each kind of document will get, per fiscal year. */
 export async function listNumberSeries(ctx: TenantContext): Promise<{ documentType: string; yearStart: string; yearCode: string; nextNumber: number }[]> {
-  if (!can(ctx.role, "period.read")) throw new UserError("Only an owner, an accountant or an auditor can see the document counters.");
+  if (!can(ctx, "period.read")) throw new UserError("Only an owner, an accountant or an auditor can see the document counters.");
   return withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx
       .select({ documentType: numberSeries.documentType, yearStart: numberSeries.yearStart, yearCode: numberSeries.yearCode, nextNumber: numberSeries.nextNumber })

@@ -1,4 +1,4 @@
-import { can, type MemberRole, type ModuleState } from "@/modules/tenant/rules";
+import { can, type Access, type ModuleState } from "@/modules/tenant/rules";
 import * as money from "./money";
 import * as selling from "./selling";
 import * as stock from "./stock";
@@ -10,9 +10,9 @@ import type { ReportSection } from "./shape";
 
 export const TRACKS = { selling, stock, money } as const;
 
-/** The tracks' reports this role may open, under their headings; a heading with nothing to show is left out. */
-export function reportsFor(role: MemberRole, on: ModuleState, sections: readonly ReportSection[] = Object.values(TRACKS).flatMap((track) => track.reports)): ReportSection[] {
+/** The tracks' reports this person may open, under their headings; a heading with nothing to show is left out. */
+export function reportsFor(who: Access, on: ModuleState, sections: readonly ReportSection[] = Object.values(TRACKS).flatMap((track) => track.reports)): ReportSection[] {
   return sections
-    .map((section) => ({ title: section.title, reports: section.reports.filter((report) => can(role, report.permission) && (report.module === undefined || on[report.module])) }))
+    .map((section) => ({ title: section.title, reports: section.reports.filter((report) => can(who, report.permission) && (report.module === undefined || on[report.module])) }))
     .filter((section) => section.reports.length > 0);
 }

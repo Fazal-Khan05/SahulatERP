@@ -202,7 +202,7 @@ export function buildStatement(opening: { debit: Decimal; credit: Decimal }, lin
  * balance on an invoice. Their role sees what customers owe, and they work in every branch: to
  * someone limited to some, a part would look like the whole.
  */
-export const seesWholeBalance = (ctx: Pick<TenantContext, "role" | "branchIds">): boolean => can(ctx.role, "recovery.read") && ctx.branchIds === null;
+export const seesWholeBalance = (ctx: Pick<TenantContext, "role" | "branchIds" | "limits">): boolean => can(ctx, "recovery.read") && ctx.branchIds === null;
 
 /** The periods a ledger is asked for by one button. The year is the company's own, from `yearStart`. */
 export function ledgerPeriods(today: string, yearStart: string): { label: string; from: string; to: string }[] {

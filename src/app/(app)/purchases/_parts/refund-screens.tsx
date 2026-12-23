@@ -26,13 +26,13 @@ const first = (value: string | string[] | undefined) => (typeof value === "strin
 
 export async function RefundsScreen() {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_payment.read") || !session.modules.purchasing) return <Refused title="Money back from suppliers">{NO_REFUNDS}</Refused>;
+  if (!can(session, "supplier_payment.read") || !session.modules.purchasing) return <Refused title="Money back from suppliers">{NO_REFUNDS}</Refused>;
   const { rows, more } = await listRefunds(session);
   return (
     <>
       <PageHead title="Money back from suppliers" sub="Money a supplier paid back: an advance not used, an overpayment, or goods sent back after the bill was paid." />
       <Sections session={session} current="/purchases/refunds" />
-      {can(session.role, "supplier_payment.manage") ? (
+      {can(session, "supplier_payment.manage") ? (
         <p className="mb-4">
           <Link href="/purchases/refunds/new" className={buttonVariants()}>
             New money back
@@ -84,7 +84,7 @@ export async function RefundsScreen() {
 
 export async function NewRefundScreen({ searchParams }: { searchParams: Promise<{ supplier?: string | string[]; branch?: string | string[] }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_payment.manage") || !session.modules.purchasing) return <Refused title="New money back">Only an owner or an accountant can record money back from a supplier.</Refused>;
+  if (!can(session, "supplier_payment.manage") || !session.modules.purchasing) return <Refused title="New money back">Only an owner or an accountant can record money back from a supplier.</Refused>;
   const query = await searchParams;
   const choices = await getPaymentChoices(session);
   const supplier = choices.suppliers.find((row) => row.id === first(query.supplier));
@@ -160,11 +160,11 @@ export async function NewRefundScreen({ searchParams }: { searchParams: Promise<
 
 export async function RefundScreen({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_payment.read") || !session.modules.purchasing) return <Refused title="Money back">{NO_REFUNDS}</Refused>;
+  if (!can(session, "supplier_payment.read") || !session.modules.purchasing) return <Refused title="Money back">{NO_REFUNDS}</Refused>;
   const { id } = await params;
   const refund = await getRefund(session, id);
   if (!refund) notFound();
-  const journals = can(session.role, "journal.read");
+  const journals = can(session, "journal.read");
   return (
     <>
       <Back href="/purchases/refunds" label="Money back from suppliers" />
@@ -252,7 +252,7 @@ export async function RefundScreen({ params }: { params: Promise<{ id: string }>
             </tbody>
           </table>
         </Card>
-        {refund.status === "posted" && can(session.role, "supplier_payment.manage") ? (
+        {refund.status === "posted" && can(session, "supplier_payment.manage") ? (
           <Card title="Cancel this money back">
             <p className="mb-3 text-sm text-muted-foreground">For money back recorded by mistake. Its journal is reversed on the day given, and what it took back is left with the supplier again. It keeps its number, marked cancelled, with the reason.</p>
             <ActionForm action={cancelRefundAction.bind(null, refund.id)} submitLabel="Cancel money back" className="max-w-md">

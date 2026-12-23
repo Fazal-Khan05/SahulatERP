@@ -53,18 +53,18 @@ import { salesDocumentLinks, salesDocuments, salesLineSalespeople, salesLines } 
 import { WALK_IN_AT_COUNTER, isWalkInCustomer } from "@/modules/counter-sales/queries";
 
 function requireManager(ctx: TenantContext): void {
-  if (!can(ctx.role, "sales.manage")) throw new UserError("Your role cannot write sales documents.");
+  if (!can(ctx, "sales.manage")) throw new UserError("Your role cannot write sales documents.");
 }
 
 function requireDeliveryWriter(ctx: TenantContext): void {
-  if (!can(ctx.role, "delivery.manage")) throw new UserError("Your role cannot write delivery notes.");
+  if (!can(ctx, "delivery.manage")) throw new UserError("Your role cannot write delivery notes.");
 }
 
 /** Who may write a document depends on what it is: the warehouse writes delivery notes and nothing else, and a salesperson does not write credit notes. */
 function requireWriterOf(ctx: TenantContext, kind: SalesDocument["kind"]): void {
   if (kind === "delivery") requireDeliveryWriter(ctx);
   else if (kind === "credit_note") {
-    if (!can(ctx.role, "credit_note.manage")) throw new UserError("Only an owner, an accountant or the sales manager can write a credit note.");
+    if (!can(ctx, "credit_note.manage")) throw new UserError("Only an owner, an accountant or the sales manager can write a credit note.");
   } else requireManager(ctx);
 }
 
@@ -273,7 +273,7 @@ export async function saveSalesDraftIn(tx: Tx, ctx: TenantContext, id: unknown, 
 
 /** Throws a draft away. A submitted document is never removed. */
 export async function discardSalesDraft(ctx: TenantContext, id: unknown, loadedAt?: unknown): Promise<{ kind: SalesDocument["kind"] }> {
-  if (!can(ctx.role, "sales.manage")) requireDeliveryWriter(ctx);
+  if (!can(ctx, "sales.manage")) requireDeliveryWriter(ctx);
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const document = await lockDocument(tx, ctx, id, loadedAt);
     requireWriterOf(ctx, document.kind);
@@ -330,7 +330,7 @@ class RolledBack extends Error {}
  * when all that is missing is the owner's reason for approving it over the credit limit.
  */
 export async function submitProblem(ctx: TenantContext, id: unknown): Promise<{ message: string; needsReason: boolean } | null> {
-  if (!can(ctx.role, "sales.manage")) return null;
+  if (!can(ctx, "sales.manage")) return null;
   try {
     await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
       await submitIn(tx, ctx, id, undefined, {});
@@ -352,7 +352,7 @@ export async function submitIn(tx: Tx, ctx: TenantContext, id: unknown, loadedAt
   if (document.kind === "invoice") throw new UserError("A sales invoice is posted from its own page, which puts it into the books.");
   if (document.kind === "credit_note") throw new UserError("A credit note is posted from its own page, which puts it into the books.");
   if (document.status === "submitted" || document.status === "cancelled") throw new UserError(`This ${label.toLowerCase()} is already submitted.`);
-  if (document.status === "on_hold" && !can(ctx.role, "sales.approve_credit")) throw new UserError("This order is waiting for the owner's approval.");
+  if (document.status === "on_hold" && !can(ctx, "sales.approve_credit")) throw new UserError("This order is waiting for the owner's approval.");
   if (document.lines.length === 0) throw new UserError(`A ${label.toLowerCase()} needs at least one line.`);
   const worked = await workOut(tx, ctx, { customerId: document.customerId, warehouseId: document.warehouseId, date: document.date, furtherTaxExcluded: document.furtherTaxExcluded, lines: document.lines.map(asDraftLine) });
   if (worked.taxed !== document.taxed || worked.pricesIncludeTax !== document.pricesIncludeTax || document.lines.some((line, index) => !sameAsStored(line, worked.lines[index]))) {
@@ -375,7 +375,7 @@ export async function submitIn(tx: Tx, ctx: TenantContext, id: unknown, loadedAt
     const check = creditCheck(credit, document.totals.total.times(document.exchangeRate));
     if (check.over) {
       const why = creditRefusal(credit, document.totals.total) ?? "";
-      if (!can(ctx.role, "sales.approve_credit")) {
+      if (!can(ctx, "sales.approve_credit")) {
         // The database writes the audit row for a hold, an approval, a submit and a cancel itself.
         await tx.update(salesDocuments).set({ status: "on_hold", heldAt: sql`now()`, heldBy: ctx.userId, updatedAt: sql`now()`, updatedBy: ctx.userId }).where(mine);
         return { status: "on_hold", message: `${why} It now waits for the owner's approval.` };

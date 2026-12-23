@@ -10,7 +10,7 @@ import type { RefundSource, RefundStatus } from "./rules";
 // books, in the branches they work in. Row-level security decides what each member sees.
 
 export function requireRefundAccess(ctx: TenantContext): void {
-  if (!can(ctx.role, "supplier_payment.read")) throw new UserError("Your role does not include supplier payments.");
+  if (!can(ctx, "supplier_payment.read")) throw new UserError("Your role does not include supplier payments.");
 }
 
 const d = (value: string | null | undefined) => new Decimal(value ?? "0");

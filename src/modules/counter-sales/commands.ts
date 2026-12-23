@@ -19,7 +19,7 @@ import { counterSales } from "./schema";
 // if any of them is refused, none of them is made.
 
 export function requireCounter(ctx: TenantContext): void {
-  if (!can(ctx.role, "counter_sale.manage")) throw new UserError("Only the owner or an accountant sells at the counter: it takes the money as it sells.");
+  if (!can(ctx, "counter_sale.manage")) throw new UserError("Only the owner or an accountant sells at the counter: it takes the money as it sells.");
 }
 
 export type CounterSaleResult = { invoiceId: string; invoiceNumber: string; receiptNumber: string; total: string };

@@ -27,11 +27,11 @@ const STATUS_CHOICES: { value: ChequeStatus | "all"; label: string }[] = [
 
 export async function ChequesScreen({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
-  if (!can(session.role, "supplier_payment.read") || !session.modules.purchasing) return <Refused title="Cheques issued">Only an owner, an accountant or an auditor can see cheques issued to suppliers.</Refused>;
+  if (!can(session, "supplier_payment.read") || !session.modules.purchasing) return <Refused title="Cheques issued">Only an owner, an accountant or an auditor can see cheques issued to suppliers.</Refused>;
   const query = await searchParams;
   const filter = readChequeFilter({ status: first(query.status), supplier: first(query.supplier), from: first(query.from), to: first(query.to) });
   const [{ rows, more, waiting, books }, choices] = await Promise.all([listCheques(session, filter), getPaymentChoices(session)]);
-  const manage = can(session.role, "supplier_payment.manage");
+  const manage = can(session, "supplier_payment.manage");
   const today = todayIso(new Date());
   const back = `/purchases/cheques?${new URLSearchParams(Object.entries({ status: filter.status, supplier: filter.supplierId ?? "", from: filter.from ?? "", to: filter.to ?? "" }).filter(([, v]) => v !== "")).toString()}`;
   return (

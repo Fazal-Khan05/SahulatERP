@@ -409,6 +409,12 @@ describe.skipIf(!hasDb)("money paid back to customers, and bad debts written off
     const written = await recordWriteOff(as.owner, { customerId: third, date: "2026-11-22", reason: "Closed down", amounts: { [invoice]: "4000", [opening.id]: "1500" } });
     expect(await journal((await getWriteOff(as.owner, written.id))!.number)).toEqual(["5340 5500 / 0", "1200 0 / 1500", "1200 0 / 4000"].sort((a, b) => (a.startsWith("5340") ? -1 : b.startsWith("5340") ? 1 : 0)));
     expect((await admin`select branch_id from public.journals where tenant_id = ${tenantA} and source_type = 'bad_debt' and source_id = ${written.id}`)[0].branch_id).toBeNull();
+    // Someone who may not see sales is told it was an invoice, never that it was an opening balance.
+    const writtenLines = async () => (await getWriteOff(as.accountant, written.id))!.lines.map((l) => `${l.number} ${n(l.amount)}`);
+    const seen = await writtenLines();
+    await admin`update public.memberships set area_limits = ${admin.json({ sales: "none" })} where tenant_id = ${tenantA} and user_id = ${as.accountant.userId}`;
+    expect(await writtenLines()).toEqual(seen.map((line) => (line.endsWith(" 4000") ? "An invoice 4000" : line)));
+    await admin`update public.memberships set area_limits = null where tenant_id = ${tenantA} and user_id = ${as.accountant.userId}`;
     expect(await readers()).toEqual({ ...owing, overdue: "0", aged: "0", inAgeingReport: false, recovery: "0", recoveryItems: [], statement: "0", openForReceipts: [] });
     // A receipt can no longer be set against the written-off part, nor an advance.
     await expect(cashIn("2026-11-23", "1", [[invoice, "1"]], third)).rejects.toThrow();

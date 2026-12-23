@@ -93,7 +93,7 @@ export async function LoansScreen() {
   const session = await requireTenant();
   const why = closed(session);
   if (why) return <Shut title="Loans" why={why} />;
-  const keeper = can(session.role, "staff_loan.manage") && session.branchIds === null;
+  const keeper = can(session, "staff_loan.manage") && session.branchIds === null;
   const today = todayIso(new Date());
   const [loans, people, accounts] = await Promise.all([listLoans(session), keeper ? listEmployees(session, { on: today }) : [], keeper ? listPayingAccounts(session) : []]);
   return (
@@ -138,8 +138,8 @@ export async function LoansScreen() {
 /** A person's bank account, loans and, once they have left, their final settlement: on their page. */
 export async function EmployeeMoney({ employeeId, leftOn }: { employeeId: string; leftOn: string | null }) {
   const session = await requireTenant();
-  const manager = can(session.role, "payroll.manage");
-  const keeper = can(session.role, "staff_loan.manage") && session.branchIds === null;
+  const manager = can(session, "payroll.manage");
+  const keeper = can(session, "staff_loan.manage") && session.branchIds === null;
   const [bank, loans] = await Promise.all([getBankAccount(session, employeeId), listLoans(session, employeeId)]);
   const owed = loans.filter((loan) => loan.owed.gt(0));
   const accounts = keeper && owed.length > 0 ? await listPayingAccounts(session) : [];

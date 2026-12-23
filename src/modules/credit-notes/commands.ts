@@ -16,7 +16,7 @@ import { selectCreditNotesOf, selectReturnable, selectSettled, type ReturnableLi
 import { creditFigures, creditLeft, creditTotals, fitsBaseUnit, readCreditNote, type CreditFigures, type CreditNoteDraft, type RawCreditNote } from "./rules";
 
 function requireWriter(ctx: TenantContext): void {
-  if (!can(ctx.role, "credit_note.manage")) throw new UserError("Only an owner, an accountant or the sales manager can write a credit note.");
+  if (!can(ctx, "credit_note.manage")) throw new UserError("Only an owner, an accountant or the sales manager can write a credit note.");
 }
 
 const NOT_HERE = "That document is not in this company.";
@@ -264,7 +264,7 @@ export async function postCreditNote(ctx: TenantContext, id: unknown, loadedAt?:
 
 /** Sets part or all of the credit a posted credit note left with the customer against the customer's unpaid invoices, from a day. */
 export async function applyCredit(ctx: TenantContext, id: unknown, raw: { date?: unknown; allocations?: RawReceipt["allocations"] }): Promise<{ invoices: number }> {
-  if (!can(ctx.role, "credit_note.apply")) throw new UserError("Only an owner or an accountant can set a customer's credit against invoices.");
+  if (!can(ctx, "credit_note.apply")) throw new UserError("Only an owner or an accountant can set a customer's credit against invoices.");
   if (!isIsoDate(raw.date)) throw new UserError("Enter the date the credit is set against the invoices.");
   const date = raw.date;
   const read = readAllocations(raw.allocations);

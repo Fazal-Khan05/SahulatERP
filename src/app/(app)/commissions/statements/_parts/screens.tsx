@@ -133,7 +133,7 @@ export async function StatementScreen({ params, searchParams }: { params: Promis
             <a href={`/print/commission-statement/${userId}/pdf?${query}`} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="commission-statement-pdf">
               Download PDF
             </a>
-            {can(session.role, "commission.approve") ? (
+            {can(session, "commission.approve") ? (
               <Link href={`/commissions/earned?person=${userId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                 Approve and pay
               </Link>
@@ -142,7 +142,7 @@ export async function StatementScreen({ params, searchParams }: { params: Promis
               All statements
             </Link>
           </div>
-          <CommissionStatementBody data={data} linkInvoices={can(session.role, "sales.read")} />
+          <CommissionStatementBody data={data} linkInvoices={can(session, "sales.read")} />
         </Card>
       </div>
     </>

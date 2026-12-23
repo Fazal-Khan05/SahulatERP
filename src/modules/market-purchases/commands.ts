@@ -25,7 +25,7 @@ import { marketPurchases } from "./schema";
 export const ONLY_BUYERS = "Only the owner or an accountant makes a quick market purchase: it pays the seller as it buys.";
 
 export function requireMarketPurchase(ctx: TenantContext): void {
-  if (!can(ctx.role, "market_purchase.manage")) throw new UserError(ONLY_BUYERS);
+  if (!can(ctx, "market_purchase.manage")) throw new UserError(ONLY_BUYERS);
 }
 
 export type MarketPurchaseResult = { id: string; orderId: string; billId: string; orderNumber: string; receiptNumber: string; billNumber: string; paymentNumber: string; total: string };

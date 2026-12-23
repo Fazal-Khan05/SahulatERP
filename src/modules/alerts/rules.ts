@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 import { formatAmount } from "@/lib/money";
-import { can, type MemberRole, type ModuleState } from "@/modules/tenant/rules";
+import { can, type Access, type ModuleState } from "@/modules/tenant/rules";
 
 // Pure rules for the "Approvals and alerts" card on Home: which lines a member may be shown, and the
 // words of each. No I/O. Nothing here is stored; queries.ts counts what the books hold today.
@@ -19,17 +19,17 @@ export const BROKEN_PROMISE_DAYS = 30;
  * already read that thing, and only while its module is on. A role that reads none of them
  * (the payroll administrator) is shown nothing.
  */
-export function alertKeysFor(role: MemberRole, modules: ModuleState): AlertKey[] {
+export function alertKeysFor(who: Access, modules: ModuleState): AlertKey[] {
   const wants: Record<AlertKey, boolean> = {
-    overdue: modules.collections && can(role, "recovery.read"),
-    promises: modules.collections && can(role, "recovery.read"),
-    cheques: modules.collections && can(role, "receipt.read"),
-    orders: modules.sales && can(role, "sales.read"),
-    bills: modules.purchasing && can(role, "supplier_bill.read"),
-    reorder: modules.inventory && can(role, "stock.read"),
-    "draft-invoices": modules.sales && can(role, "sales.read"),
-    "draft-bills": modules.purchasing && can(role, "supplier_bill.read"),
-    "draft-counts": modules.inventory && can(role, "stock_count.read"),
+    overdue: modules.collections && can(who, "recovery.read"),
+    promises: modules.collections && can(who, "recovery.read"),
+    cheques: modules.collections && can(who, "receipt.read"),
+    orders: modules.sales && can(who, "sales.read"),
+    bills: modules.purchasing && can(who, "supplier_bill.read"),
+    reorder: modules.inventory && can(who, "stock.read"),
+    "draft-invoices": modules.sales && can(who, "sales.read"),
+    "draft-bills": modules.purchasing && can(who, "supplier_bill.read"),
+    "draft-counts": modules.inventory && can(who, "stock_count.read"),
   };
   return ALERT_KEYS.filter((key) => wants[key]);
 }

@@ -12,7 +12,7 @@ const notFound = () => new Response("Not found", { status: 404, headers: { "Cach
 export async function GET() {
   const user = await getSessionUser();
   const session = user ? await getTenantSession() : null;
-  if (!session || !session.modules.cash_bank || !can(session.role, "cash_bank.manage")) return notFound();
+  if (!session || !session.modules.cash_bank || !can(session, "cash_bank.manage")) return notFound();
   try {
     const choices = await getDailyChoices(session);
     const book = new ExcelJS.Workbook();

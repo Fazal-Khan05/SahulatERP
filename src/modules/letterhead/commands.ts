@@ -11,7 +11,7 @@ import { printSettings } from "./schema";
  * `picture`: bytes to set a new one, null to remove it, undefined to leave it alone.
  */
 export async function updatePrintSettings(ctx: TenantContext, input: { [key: string]: unknown; picture?: Uint8Array | null }): Promise<void> {
-  if (!can(ctx.role, "branding.update")) throw new UserError("Only an owner can change these settings.");
+  if (!can(ctx, "branding.update")) throw new UserError("Only an owner can change these settings.");
   const { picture: newPicture, ...rest } = input;
   const parsed = printSettingsSchema.safeParse(rest);
   if (!parsed.success) throw new UserError(firstIssue(parsed.error));

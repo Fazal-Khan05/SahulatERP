@@ -32,7 +32,7 @@ export async function listDocumentEmails(ctx: TenantContext, documentId: string)
 
 /** Where a customer's documents go by default: the primary contact's email, or any contact's. Null when none, or when this member may not read contacts. */
 export async function getCustomerEmail(ctx: TenantContext, customerId: string): Promise<string | null> {
-  if (!can(ctx.role, "customer.read") || !isUuid(customerId)) return null;
+  if (!can(ctx, "customer.read") || !isUuid(customerId)) return null;
   const [row] = await withTenant(ctx.userId, ctx.tenantId, (tx) =>
     tx
       .select({ email: contacts.email })

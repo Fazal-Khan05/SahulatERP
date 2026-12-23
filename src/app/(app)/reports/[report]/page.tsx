@@ -31,7 +31,7 @@ async function Report({ params, searchParams }: { params: Promise<{ report: stri
   const session = await requireTenant();
   const [{ report }, raw] = await Promise.all([params, searchParams]);
   if (!isReportKey(report)) notFound();
-  if (!can(session.role, "report.read")) {
+  if (!can(session, "report.read")) {
     return (
       <>
         <PageHead title={REPORTS[report].title} />

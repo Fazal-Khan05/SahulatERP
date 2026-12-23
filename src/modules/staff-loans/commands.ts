@@ -30,7 +30,7 @@ function refusal(error: unknown, date: string): UserError | null {
 
 /** Saves the bank account a person's salary is paid into: a Pakistani IBAN whose check digits are right. */
 export async function saveBankAccount(ctx: TenantContext, employeeId: unknown, raw: RawBankAccount): Promise<void> {
-  if (!can(ctx.role, "payroll.manage")) throw new UserError("Only the owner or the payroll administrator keeps bank details.");
+  if (!can(ctx, "payroll.manage")) throw new UserError("Only the owner or the payroll administrator keeps bank details.");
   if (!isUuid(employeeId)) throw new UserError("That person is not on the payroll.");
   const read = readBankAccount(raw);
   if (!read.ok) throw new UserError(read.reason);
@@ -63,7 +63,7 @@ export async function saveBankAccount(ctx: TenantContext, employeeId: unknown, r
 
 /** Pays a loan or an advance to someone on the payroll out of a cash or bank account. Returns its number. */
 export async function issueLoan(ctx: TenantContext, raw: RawLoan): Promise<{ number: string }> {
-  if (!can(ctx.role, "staff_loan.manage")) throw new UserError("A loan to staff is paid by the owner or an accountant.");
+  if (!can(ctx, "staff_loan.manage")) throw new UserError("A loan to staff is paid by the owner or an accountant.");
   const read = readLoan(raw, todayIso(new Date()));
   if (!read.ok) throw new UserError(read.reason);
   const { employeeId, date, amount, instalment, accountId, note } = read.loan;
@@ -81,7 +81,7 @@ export async function issueLoan(ctx: TenantContext, raw: RawLoan): Promise<{ num
 
 /** Records what is still owed on a loan repaid in cash. Returns the repayment's number. */
 export async function repayLoan(ctx: TenantContext, loanId: unknown, raw: { date?: unknown; amount?: unknown; accountId?: unknown }): Promise<{ number: string }> {
-  if (!can(ctx.role, "staff_loan.manage")) throw new UserError("A loan is repaid to the owner or an accountant.");
+  if (!can(ctx, "staff_loan.manage")) throw new UserError("A loan is repaid to the owner or an accountant.");
   if (!isUuid(loanId)) throw new UserError("That loan is not in this company.");
   const read = readRepayment(raw, todayIso(new Date()));
   if (!read.ok) throw new UserError(read.reason);

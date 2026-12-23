@@ -24,13 +24,13 @@ export default function CurrenciesPage() {
 
 async function Currencies() {
   const session = await requireTenant();
-  if (!can(session.role, "currency.read")) {
+  if (!can(session, "currency.read")) {
     return <p className="text-muted-foreground">Only an owner, an accountant or an auditor can see the currencies.</p>;
   }
   const [currencies, rates] = await Promise.all([listCurrencies(session), listRates(session)]);
   const base = currencies.find((c) => c.isBase);
   const foreign = currencies.filter((c) => !c.isBase);
-  const canManage = can(session.role, "currency.manage");
+  const canManage = can(session, "currency.manage");
 
   // Nothing else makes sense until the company has said which currency its books are kept in.
   if (!base) {
@@ -40,7 +40,7 @@ async function Currencies() {
           The currency {session.tenantName} keeps its books in. Every amount is stored in it, so it is chosen once
           and cannot be changed afterwards.
         </p>
-        {can(session.role, "currency.set_base") ? (
+        {can(session, "currency.set_base") ? (
           <ActionForm action={setBaseCurrencyAction} submitLabel="Set base currency">
             <Field label="Code" name="code" defaultValue="PKR" required maxLength={3} hint="Three letters, such as PKR." />
             <Field label="Name" name="name" defaultValue="Pakistani Rupee" required maxLength={60} />

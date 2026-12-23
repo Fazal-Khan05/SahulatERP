@@ -10,7 +10,7 @@ import { daysIn, monthlySalaryTax, payOn, statutoryOn, taxableMonthlyPay, type C
 import { employeeAttendance, employeePay, employees, salaryTaxSlabs, statutoryRates } from "./schema";
 
 export function requirePayroll(ctx: TenantContext): void {
-  if (!can(ctx.role, "payroll.read")) throw new UserError("Your role does not include payroll.");
+  if (!can(ctx, "payroll.read")) throw new UserError("Your role does not include payroll.");
 }
 
 const exact = (value: string) => new Decimal(value);

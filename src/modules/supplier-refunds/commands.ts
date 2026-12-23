@@ -36,7 +36,7 @@ export function refundRefusal(error: unknown, date: string): UserError | null {
 
 /** Records money back from a supplier: what came back of which payments made ahead and goods sent back, into which account. */
 export async function recordRefund(ctx: TenantContext, raw: RawRefund): Promise<{ id: string; number: string }> {
-  if (!can(ctx.role, "supplier_payment.manage")) throw new UserError(ONLY_BOOKS);
+  if (!can(ctx, "supplier_payment.manage")) throw new UserError(ONLY_BOOKS);
   const read = readRefund(raw);
   if (!read.ok) throw new UserError(read.reason);
   const refund = read.refund;
@@ -62,7 +62,7 @@ export async function recordRefund(ctx: TenantContext, raw: RawRefund): Promise<
 
 /** Cancels money back recorded by mistake: its journal is reversed on the day given, and what it took back is left again. */
 export async function cancelRefund(ctx: TenantContext, id: unknown, raw: { date?: unknown; reason?: unknown }): Promise<void> {
-  if (!can(ctx.role, "supplier_payment.manage")) throw new UserError(ONLY_BOOKS);
+  if (!can(ctx, "supplier_payment.manage")) throw new UserError(ONLY_BOOKS);
   if (!isUuid(id)) throw new UserError(GONE);
   if (!isIsoDate(raw.date)) throw new UserError("Enter the day it is cancelled.");
   const date = raw.date;

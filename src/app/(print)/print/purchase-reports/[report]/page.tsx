@@ -28,7 +28,7 @@ export default function PrintPurchaseReportPage({ params, searchParams }: PagePr
 async function PrintPurchaseReport({ params, searchParams }: { params: Promise<{ report: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireTenant();
   const [{ report }, raw] = await Promise.all([params, searchParams]);
-  if (!isPurchaseReportKey(report) || !session.modules.purchasing || !can(session.role, PURCHASE_REPORTS[report].permission)) notFound();
+  if (!isPurchaseReportKey(report) || !session.modules.purchasing || !can(session, PURCHASE_REPORTS[report].permission)) notFound();
   const filter = await loadPurchaseFilter(session, raw);
   const table = await getPurchaseReport(session, report, filter);
   return (

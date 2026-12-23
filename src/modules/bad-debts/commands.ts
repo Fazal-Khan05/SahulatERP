@@ -28,7 +28,7 @@ function refusal(error: unknown, date: string | null): unknown {
 }
 
 export function requireWriter(ctx: TenantContext): void {
-  if (!can(ctx.role, "bad_debt.manage")) throw new UserError("Only the owner or an accountant writes off a bad debt.");
+  if (!can(ctx, "bad_debt.manage")) throw new UserError("Only the owner or an accountant writes off a bad debt.");
   if (ctx.branchIds !== null) throw new UserError("Bad debts are written off by someone who works in every branch.");
 }
 

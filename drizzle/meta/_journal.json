@@ -393,6 +393,13 @@
       "when": 1798031251093,
       "tag": "0055_product_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798035393018,
+      "tag": "0056_balance_summary",
+      "breakpoints": true
     }
   ]
 }

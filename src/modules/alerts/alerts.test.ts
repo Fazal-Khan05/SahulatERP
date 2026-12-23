@@ -15,7 +15,7 @@ import { adminSql, deleteTenants, hasAdminDb, type AdminSql } from "../../../tes
 import { getAlertLines } from "./queries";
 import type { AlertKey, AlertLine } from "./rules";
 
-// Home's "Needs attention" against a real database: the count behind each line, what a member
+// Home's "Approvals and alerts" against a real database: the count behind each line, what a member
 // limited to one branch is shown, and the roles that see nothing. Data goes in with SQL (the
 // documents are only read here); the two cheques go through the app's own commands. Skipped
 // without the database URLs.

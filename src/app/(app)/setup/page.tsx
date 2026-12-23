@@ -43,7 +43,7 @@ async function Setup() {
           </p>
           <p className="mb-4 text-sm text-muted-foreground">Currencies, fiscal periods, modules, branches and warehouses are under Settings.</p>
           <Link href="/inbox" className={buttonVariants({ size: "sm" })}>
-            Go to what needs attention
+            Go to Approvals
           </Link>
         </Card>
       </>

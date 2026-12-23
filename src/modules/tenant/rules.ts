@@ -269,7 +269,7 @@ export const MODULE_INFO: Record<ModuleKey, ModuleInfo> = {
     onByDefault: true,
   },
   inventory: {
-    label: "Stock",
+    label: "Inventory",
     about: "Stock in each warehouse, transfers, counts and valuation.",
     requires: [],
     onByDefault: true,
@@ -358,7 +358,7 @@ function roleNav(role: MemberRole, on: ModuleState): readonly NavSpec[] {
         ["Collections", "collections", LINKS.collections],
         [purchases, "purchasing", LINKS.purchases],
         ["Suppliers", "purchasing", "/suppliers"],
-        ["Stock", "inventory", LINKS.stock],
+        ["Inventory", "inventory", LINKS.stock],
         ["Items", "inventory", "/items"],
         ["Daily expenses", "cash_bank", LINKS.dailyExpenses],
         ["Cash and bank", "cash_bank", LINKS.cashAndBank],
@@ -377,7 +377,7 @@ function roleNav(role: MemberRole, on: ModuleState): readonly NavSpec[] {
         ["Collections", "collections", LINKS.collections],
         [purchases, "purchasing", LINKS.purchases],
         ["Suppliers", "purchasing", "/suppliers"],
-        ["Stock", "inventory", LINKS.stock],
+        ["Inventory", "inventory", LINKS.stock],
         ["Items", "inventory", "/items"],
         ["Daily expenses", "cash_bank", LINKS.dailyExpenses],
         ["Cash and bank", "cash_bank", LINKS.cashAndBank],
@@ -396,7 +396,7 @@ function roleNav(role: MemberRole, on: ModuleState): readonly NavSpec[] {
         ["Bills and payments", "purchasing", LINKS.billsAndPayments],
         ["Suppliers", "purchasing", "/suppliers"],
         // The founder's decision of 2026-11-18: the accountant sees the stock the books value.
-        ["Stock", "inventory", LINKS.stock],
+        ["Inventory", "inventory", LINKS.stock],
         ["Items", "inventory", "/items"],
         ["Daily expenses", "cash_bank", LINKS.dailyExpenses],
         ["Bank and cash", "cash_bank", LINKS.cashAndBank],
@@ -417,7 +417,7 @@ function roleNav(role: MemberRole, on: ModuleState): readonly NavSpec[] {
         ["Customers", "sales", "/customers"],
         ["Price lists", "sales", "/price-lists"],
         ["Collections", "collections", LINKS.collections],
-        ["Stock", "inventory", LINKS.stock],
+        ["Inventory", "inventory", LINKS.stock],
         ["Items", "inventory", "/items"],
         ["Commissions", "commissions", LINKS.commissions],
         ["Reports", null, LINKS.salesReports],
@@ -441,9 +441,9 @@ function roleNav(role: MemberRole, on: ModuleState): readonly NavSpec[] {
         ["Receive goods", "purchasing", LINKS.receiveGoods],
         ["Deliveries", "sales", "/sales?kind=delivery"],
         ["Transfers", "inventory", LINKS.transfers],
-        ["Stock", "inventory", LINKS.stock],
+        ["Inventory", "inventory", LINKS.stock],
         ["Items", "inventory", "/items"],
-        ["Stock count", "inventory", LINKS.stockCount],
+        ["Inventory count", "inventory", LINKS.stockCount],
       ];
     case "payroll_administrator":
       return [
@@ -457,7 +457,7 @@ function roleNav(role: MemberRole, on: ModuleState): readonly NavSpec[] {
 export function navFor(role: MemberRole, on: ModuleState): NavEntry[] {
   return [
     { label: "Home", href: "/" },
-    { label: "Needs attention", href: "/inbox" },
+    { label: "Approvals", href: "/inbox" },
     ...roleNav(role, on)
       .filter(([, module]) => module === null || on[module])
       .map(([label, , href]) => ({ label, href: href ?? null })),

@@ -73,7 +73,7 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
       ) : null}
       <Suspense
         fallback={
-          <Card title="Needs attention">
+          <Card title="Approvals and alerts">
             <p className="text-sm text-muted-foreground">Reading what is waiting…</p>
           </Card>
         }

@@ -44,10 +44,10 @@ export async function selectMoveCosts(tx: Tx, tenantId: string, sourceType: stri
 // ── Step 30: stock on hand, and the documents that move stock by hand ───────────────────────────
 
 const READ_REFUSALS = {
-  "stock.read": "Your role does not include stock.",
-  "stock_transfer.read": "Your role does not include stock transfers.",
-  "stock_adjustment.read": "Only an owner, an accountant or an auditor can see stock adjustments.",
-  "stock_count.read": "Your role does not include stock counts.",
+  "stock.read": "Your role does not include inventory.",
+  "stock_transfer.read": "Your role does not include inventory transfers.",
+  "stock_adjustment.read": "Only an owner, an accountant or an auditor can see inventory adjustments.",
+  "stock_count.read": "Your role does not include inventory counts.",
 } as const;
 
 export function requireStockAccess(ctx: TenantContext, permission: keyof typeof READ_REFUSALS = "stock.read"): void {

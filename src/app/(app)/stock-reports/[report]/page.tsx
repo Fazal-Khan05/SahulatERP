@@ -16,7 +16,7 @@ import { can, seesBranch } from "@/modules/tenant/rules";
 import { ReportTableView } from "../../reports/_parts/report-table";
 import { loadStockFilter } from "../_parts/load";
 
-export const metadata: Metadata = { title: "Stock report" };
+export const metadata: Metadata = { title: "Inventory report" };
 
 export default function StockReportPage({ params, searchParams }: PageProps<"/stock-reports/[report]">) {
   return (
@@ -33,7 +33,7 @@ async function StockReport({ params, searchParams }: { params: Promise<{ report:
   const [{ report }, raw] = await Promise.all([params, searchParams]);
   if (!isStockReportKey(report)) notFound();
   const about = STOCK_REPORTS[report];
-  const refused = !session.modules.inventory ? "Stock is switched off for this company." : !can(session.role, about.permission) ? (about.permission === "stock.read" ? "Your role does not include stock." : "Only an owner, an accountant or an auditor can see what stock cost.") : null;
+  const refused = !session.modules.inventory ? "Inventory is switched off for this company." : !can(session.role, about.permission) ? (about.permission === "stock.read" ? "Your role does not include inventory." : "Only an owner, an accountant or an auditor can see what stock cost.") : null;
   if (refused) {
     return (
       <>

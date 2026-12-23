@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { PageLoading } from "@/components/page-loading";
 import { CountsScreen } from "../_parts/screens";
 
-export const metadata: Metadata = { title: "Stock counts" };
+export const metadata: Metadata = { title: "Inventory counts" };
 
 export default function CountsPage() {
   return (

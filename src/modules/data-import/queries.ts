@@ -145,6 +145,6 @@ export async function getOpeningCheck(ctx: TenantContext, asAt: string, state: I
   const waiting: string[] = [];
   if (state.opening.status === "none") waiting.push("No opening entry has been started. Start it under Settings, Opening balances: it sets the day the books open here.");
   if (state.opening.status === "draft") waiting.push("The opening balances are a draft: nothing on them is in the books yet. Post them under Settings, Opening balances.");
-  if (state.stock.drafts > 0) waiting.push(`${state.stock.drafts === 1 ? "One opening stock draft is" : `${state.stock.drafts} opening stock drafts are`} not posted yet: the stock is not in the books until ${state.stock.drafts === 1 ? "it is" : "they are"}. Post them under Stock, Adjustments.`);
+  if (state.stock.drafts > 0) waiting.push(`${state.stock.drafts === 1 ? "One opening stock draft is" : `${state.stock.drafts} opening stock drafts are`} not posted yet: the stock is not in the books until ${state.stock.drafts === 1 ? "it is" : "they are"}. Post them under Inventory, Adjustments.`);
   return { asAt, trialBalance, agreements, waiting };
 }

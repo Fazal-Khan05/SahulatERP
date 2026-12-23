@@ -84,7 +84,7 @@ function stockRefusal(error: unknown, date: string, what: string): UserError | n
   if (code === "SE060") return new UserError(`There is not enough in stock for this ${what}. Stock never goes below zero; check the quantities against what the warehouse holds.`);
   if (code === "SE064") return new UserError("The chart of accounts has no stock account, or no account for the other side of this entry. Set the company up first.");
   if (code === "SE202") return new UserError(`This ${what} has nothing on it yet.`);
-  if (code === "SE205") return new UserError(`No cost is known for one of the items being added. Enter what one costs on its line${what === "stock count" ? ", in a stock adjustment, before posting this count" : ""}.`);
+  if (code === "SE205") return new UserError(`No cost is known for one of the items being added. Enter what one costs on its line${what === "inventory count" ? ", in an inventory adjustment, before posting this count" : ""}.`);
   if (code === "SE206") return new UserError("Stock has moved since this sheet was started. Look at the items marked on the sheet, then choose what to do.");
   if (code === "SE208") return new UserError(BETWEEN_BRANCHES);
   if (code === "SE209") return new UserError(`Someone changed this ${what} after you opened it. Reload the page and try again.`);
@@ -200,8 +200,8 @@ export async function postTransfer(ctx: TenantContext, id: unknown, loadedAt?: u
 
 // ── adjustments and opening stock ───────────────────────────────────────────────────────────────
 
-const ADJUSTMENT_GONE = "That stock adjustment is not in this company.";
-const called = (kind: AdjustmentKind) => (kind === "opening" ? "opening stock entry" : "stock adjustment");
+const ADJUSTMENT_GONE = "That inventory adjustment is not in this company.";
+const called = (kind: AdjustmentKind) => (kind === "opening" ? "opening stock entry" : "inventory adjustment");
 
 async function lockAdjustment(tx: Tx, ctx: TenantContext, id: unknown, loadedAt?: unknown): Promise<StockAdjustment> {
   if (!isUuid(id)) throw new UserError(ADJUSTMENT_GONE);
@@ -390,7 +390,7 @@ export async function discardAdjustment(ctx: TenantContext, id: unknown, loadedA
 export async function postAdjustment(ctx: TenantContext, id: unknown, loadedAt?: unknown): Promise<{ number: string }> {
   requirePermission(ctx, "stock_adjustment.manage", ONLY_BOOKS);
   let date = "";
-  let what = "stock adjustment";
+  let what = "inventory adjustment";
   try {
     return await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
       const stored = await lockAdjustment(tx, ctx, id, loadedAt);
@@ -407,7 +407,7 @@ export async function postAdjustment(ctx: TenantContext, id: unknown, loadedAt?:
 
 // ── counts ──────────────────────────────────────────────────────────────────────────────────────
 
-const COUNT_GONE = "That stock count is not in this company.";
+const COUNT_GONE = "That inventory count is not in this company.";
 
 async function lockCount(tx: Tx, ctx: TenantContext, id: unknown, loadedAt?: unknown): Promise<StockCount> {
   if (!isUuid(id)) throw new UserError(COUNT_GONE);
@@ -543,7 +543,7 @@ async function moveCount(ctx: TenantContext, id: unknown, loadedAt: unknown, fro
     });
   } catch (error) {
     if (pgCode(error) === "SE202") throw new UserError("Nothing has been counted yet. Enter what was counted, save, then mark the count finished.");
-    throw stockRefusal(error, "", "stock count") ?? error;
+    throw stockRefusal(error, "", "inventory count") ?? error;
   }
 }
 
@@ -575,7 +575,7 @@ export async function rebookCount(ctx: TenantContext, id: unknown, loadedAt?: un
  * database refuses, unless `countedFirst` says the shelves were counted before it moved.
  */
 export async function postCount(ctx: TenantContext, id: unknown, loadedAt: unknown, countedFirst = false): Promise<{ number: string }> {
-  requirePermission(ctx, "stock_count.post", "Only an owner or an accountant can post a stock count.");
+  requirePermission(ctx, "stock_count.post", "Only an owner or an accountant can post an inventory count.");
   // What the poster looked at is what is posted, so the poster says when they looked: there is no posting blind.
   const seen = loadedAt instanceof Date ? loadedAt.toISOString() : loadedAt;
   if (typeof seen !== "string" || Number.isNaN(Date.parse(seen))) throw new UserError("Open the count again and look it over before posting it.");
@@ -590,6 +590,6 @@ export async function postCount(ctx: TenantContext, id: unknown, loadedAt: unkno
       return { number: await callPost(tx, sql`select app.post_stock_count(${stored.id}, ${seen}::timestamptz, ${countedFirst}) as number`) };
     });
   } catch (error) {
-    throw stockRefusal(error, date, "stock count") ?? error;
+    throw stockRefusal(error, date, "inventory count") ?? error;
   }
 }

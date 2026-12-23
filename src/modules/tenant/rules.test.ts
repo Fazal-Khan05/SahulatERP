@@ -82,7 +82,7 @@ describe("roles", () => {
     const allowed = (permission: Parameters<typeof can>[1]) => MEMBER_ROLES.filter((role) => can(role, permission));
     expect(allowed("item.read")).toEqual(["owner", "accountant", "sales_manager", "salesperson", "warehouse_manager", "auditor"]);
     expect(allowed("item.manage")).toEqual(["owner", "accountant"]);
-    // The list follows Stock: no Stock, no Items.
+    // The list follows Inventory: no Inventory, no Items.
     expect(navFor("owner", state()).find((e) => e.label === "Items")?.href).toBe("/items");
     expect(labels(navFor("warehouse_manager", state()))).toContain("Items");
     expect(labels(navFor("salesperson", state()))).not.toContain("Items");
@@ -243,11 +243,11 @@ describe("modules", () => {
 });
 
 describe("navigation", () => {
-  it("starts every role's menu with Home and Needs attention", () => {
+  it("starts every role's menu with Home and Approvals", () => {
     for (const role of MEMBER_ROLES) {
       expect(navFor(role, state()).slice(0, 2)).toEqual([
         { label: "Home", href: "/" },
-        { label: "Needs attention", href: "/inbox" },
+        { label: "Approvals", href: "/inbox" },
       ]);
     }
   });
@@ -255,14 +255,14 @@ describe("navigation", () => {
   it("gives the owner the whole business and Settings", () => {
     expect(labels(navFor("owner", state()))).toEqual([
       "Home",
-      "Needs attention",
+      "Approvals",
       "Sales",
       "Customers",
       "Price lists",
       "Collections",
       "Purchases and imports",
       "Suppliers",
-      "Stock",
+      "Inventory",
       "Items",
       "Daily expenses",
       "Cash and bank",
@@ -285,10 +285,10 @@ describe("navigation", () => {
   });
 
   it("gives each working role its own short menu", () => {
-    expect(labels(navFor("salesperson", state()))).toEqual(["Home", "Needs attention", "My customers", "Orders", "My commission"]);
+    expect(labels(navFor("salesperson", state()))).toEqual(["Home", "Approvals", "My customers", "Orders", "My commission"]);
     expect(labels(navFor("recovery_officer", state()))).toEqual([
       "Home",
-      "Needs attention",
+      "Approvals",
       "Cheques",
       "Overdue customers",
       "Follow-ups",
@@ -297,17 +297,17 @@ describe("navigation", () => {
     ]);
     expect(labels(navFor("warehouse_manager", state()))).toEqual([
       "Home",
-      "Needs attention",
+      "Approvals",
       "Receive goods",
       "Deliveries",
       "Transfers",
-      "Stock",
+      "Inventory",
       "Items",
-      "Stock count",
+      "Inventory count",
     ]);
     expect(labels(navFor("payroll_administrator", state({ payroll: true })))).toEqual([
       "Home",
-      "Needs attention",
+      "Approvals",
       "Employees",
       "Payroll runs",
       "Payslips",
@@ -318,13 +318,13 @@ describe("navigation", () => {
     const menu = navFor("accountant", state());
     expect(labels(menu)).toEqual([
       "Home",
-      "Needs attention",
+      "Approvals",
       "Sales invoices",
       "Customers",
       "Price lists",
       "Bills and payments",
       "Suppliers",
-      "Stock",
+      "Inventory",
       "Items",
       "Daily expenses",
       "Bank and cash",
@@ -341,16 +341,16 @@ describe("navigation", () => {
     expect(menu.find((e) => e.label === "Tax rates")?.href).toBe("/settings/tax");
     expect(menu.find((e) => e.label === "Period close")?.href).toBe("/period-close");
     expect(menu.find((e) => e.label === "Fixed assets")?.href).toBe("/fixed-assets");
-    expect(menu.find((e) => e.label === "Stock")?.href).toBe("/stock");
+    expect(menu.find((e) => e.label === "Inventory")?.href).toBe("/stock");
     expect(menu.find((e) => e.label === "Bills and payments")?.href).toBe("/purchases/bills");
-    // Without inventory, no Stock.
-    expect(labels(navFor("accountant", state({ inventory: false })))).not.toContain("Stock");
+    // Without inventory, no Inventory entry.
+    expect(labels(navFor("accountant", state({ inventory: false })))).not.toContain("Inventory");
   });
 
   it("removes a module's entries when the module is off", () => {
     expect(labels(navFor("owner", state({ commissions: false })))).not.toContain("Commissions");
-    expect(labels(navFor("salesperson", state({ commissions: false })))).toEqual(["Home", "Needs attention", "My customers", "Orders"]);
-    expect(labels(navFor("payroll_administrator", state()))).toEqual(["Home", "Needs attention"]);
+    expect(labels(navFor("salesperson", state({ commissions: false })))).toEqual(["Home", "Approvals", "My customers", "Orders"]);
+    expect(labels(navFor("payroll_administrator", state()))).toEqual(["Home", "Approvals"]);
     expect(labels(navFor("owner", state({ payroll: true })))).toContain("Payroll");
   });
 

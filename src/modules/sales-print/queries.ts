@@ -7,6 +7,8 @@ import { getPrintSettings } from "@/modules/letterhead/queries";
 import { contacts, customers } from "@/modules/parties/schema";
 import { getSalesDocument, selectBaseCurrency, type SalesDocument } from "@/modules/sales/queries";
 import { salesDocuments } from "@/modules/sales/schema";
+import { selectSalesTeam } from "@/modules/sales-team/queries";
+import { namer, worksElsewhere } from "@/modules/sales-team/rules";
 import { can, type TenantContext } from "@/modules/tenant/rules";
 import { amountInWords, printTitle, printable, showsPrices } from "./rules";
 
@@ -63,8 +65,8 @@ export async function getPrintableDocument(ctx: TenantContext, id: string): Prom
   const prices = showsPrices(document.kind) && can(ctx.role, "sales.read");
   const { showPreviousBalance } = await getPrintSettings(ctx);
   const sellers = document.shares.length > 0 ? document.shares.map((share) => share.userId) : document.salespersonId ? [document.salespersonId] : [];
-  const { snapshot, customer, phones, names, previousBalance } = await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
-    const [[snapshot], [customer], phones, names, previousBalance] = await Promise.all([
+  const { snapshot, customer, phones, team, previousBalance } = await withTenant(ctx.userId, ctx.tenantId, async (tx) => {
+    const [[snapshot], [customer], phones, team, previousBalance] = await Promise.all([
       tx
         .select({ ntn: salesDocuments.buyerNtn, cnic: salesDocuments.buyerCnic, strn: salesDocuments.buyerStrn, address: salesDocuments.buyerAddress, province: salesDocuments.buyerProvince })
         .from(salesDocuments)
@@ -78,12 +80,15 @@ export async function getPrintableDocument(ctx: TenantContext, id: string): Prom
         .orderBy(desc(contacts.isPrimary), asc(contacts.createdAt))
         .limit(3),
       can(ctx.role, "sales.read") && sellers.length > 0
-        ? tx.execute<{ user_id: string; name: string }>(sql`select user_id, name from app.salesperson_names(${sql.param(sellers)}::uuid[])`)
+        ? selectSalesTeam(tx)
         : Promise.resolve([]),
       prices && showPreviousBalance ? selectPreviousBalance(tx, ctx, document) : Promise.resolve(null),
     ]);
-    return { snapshot, customer, phones, names: new Map(names.map((row) => [row.user_id, row.name])), previousBalance };
+    return { snapshot, customer, phones, team, previousBalance };
   });
+  // By code and name, with or without a login. A sale credited to nobody is filed under whoever wrote it: an accountant is not its salesperson for that.
+  const nameOf = namer(team);
+  const named = sellers.filter((id) => team.some((person) => person.id === id && (document.shares.length > 0 || !worksElsewhere(person))));
   return {
     document: { ...document, number: document.number },
     title: printTitle(document.kind, document.taxed),
@@ -99,7 +104,7 @@ export async function getPrintableDocument(ctx: TenantContext, id: string): Prom
       province: snapshot?.province ?? null,
     },
     words: prices ? amountInWords(document.totals.total, document.currency) : null,
-    salesperson: sellers.map((userId) => names.get(userId)).filter(Boolean).join(", ") || null,
+    salesperson: named.map(nameOf).join(", ") || null,
     previousBalance,
   };
 }

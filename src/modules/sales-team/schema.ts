@@ -6,7 +6,7 @@ import { tenants } from "../tenant/schema";
 /**
  * A person a sale can be credited to: known by a code and a name, with or without a login, on the
  * payroll or not. Sales, commission plans, the sales hierarchy, commission and its payments all
- * point here (drizzle/0055_sales_people.sql says why, and what keeps the rows in step).
+ * point here (drizzle/0058_sales_people.sql says why, and what keeps the rows in step).
  *
  * Someone who signs in has the id of their login, so everything written before this table existed
  * still names them. Everyone else has an id of their own.

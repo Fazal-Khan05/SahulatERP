@@ -8,7 +8,7 @@ import { salesPeople } from "./schema";
 
 // The sales team by code and name. Only the owner changes it here; the database checks that again.
 // Someone on the employee list takes their code and name from there, and a member of the company is
-// added by the database when they join (drizzle/0055_sales_people.sql).
+// added by the database when they join (drizzle/0058_sales_people.sql).
 
 function requireOwner(ctx: TenantContext): void {
   if (!can(ctx.role, "sales_team.manage")) throw new UserError("Only the owner changes the sales team.");

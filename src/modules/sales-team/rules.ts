@@ -51,6 +51,12 @@ export function namer(people: readonly SalesPerson[]): (id: string) => string {
  */
 export const onSalesTeam = (person: SalesPerson): boolean => person.sameAs === null && (person.onPayroll || person.role === null || SALES_ROLES.includes(person.role));
 
+/**
+ * Signs in to do something other than sell (the accounts, the warehouse). A sale with nobody credited
+ * is filed under whoever wrote it: when that is one of these, the sale has no salesperson.
+ */
+export const worksElsewhere = (person: Pick<SalesPerson, "role">): boolean => person.role !== null && !SALES_ROLES.includes(person.role);
+
 export type RawSalesPerson = { code?: unknown; name?: unknown };
 
 const tidy = (value: unknown): string => (typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "");

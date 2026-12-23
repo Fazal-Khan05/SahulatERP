@@ -214,10 +214,10 @@ describe.skipIf(!hasDb)("the balance summary", { timeout: 300_000 }, () => {
     expect(report.table.period).toBe("As at the end of 30-11-2026");
     expect(report.table.rows.map((row) => text(row.cells))).toEqual([
       " | Total owed by 2 customers |  |  |  | 7700 | 5700 |  | ",
-      "C-001 | Al Noor Traders | 0300-0000001 | Lahore | sana@balance.test | 6500 | 4500 | 05-11-2026 | 4000",
+      "C-001 | Al Noor Traders | 0300-0000001 | Lahore | S-009 Sana | 6500 | 4500 | 05-11-2026 | 4000",
       "C-003 | City Motors |  |  |  | 1200 | 1200 |  | ",
       " | In credit: 1 customer who paid ahead |  |  |  | 1500 |  |  | ",
-      "C-002 | Bilal Autos |  | Karachi | sana@balance.test | 1500 |  | 10-11-2026 | 8000",
+      "C-002 | Bilal Autos |  | Karachi | S-009 Sana | 1500 |  | 10-11-2026 | 8000",
       " | Owed, less what is in credit |  |  |  | 6200 |  |  | ",
       " | In the books (Trade receivables less Advances from customers) |  |  |  | 6200 |  |  | ",
       " | Difference |  |  |  | 0 |  |  | ",
@@ -231,12 +231,12 @@ describe.skipIf(!hasDb)("the balance summary", { timeout: 300_000 }, () => {
     // On the 8th the cheque stood: Al Noor owes 3,000, not yet late; Bilal had not paid.
     expect((await tableOf(as.owner, { on: "2026-11-08" })).slice(0, 4)).toEqual([
       " | Total owed by 3 customers |  |  |  | 10500 | 7500 |  | ",
-      "C-002 | Bilal Autos |  | Karachi | sana@balance.test | 6000 | 6000 |  | ",
-      "C-001 | Al Noor Traders | 0300-0000001 | Lahore | hamza@balance.test | 3000 |  | 07-11-2026 | 3000",
+      "C-002 | Bilal Autos |  | Karachi | S-009 Sana | 6000 | 6000 |  | ",
+      "C-001 | Al Noor Traders | 0300-0000001 | Lahore | S-008 Hamza | 3000 |  | 07-11-2026 | 3000",
       "C-003 | City Motors |  |  |  | 1500 | 1500 |  | ",
     ]);
     // From the 12th the last payment is the cash before it. Before the books opened there is nothing.
-    expect((await tableOf(as.owner, { on: "2026-11-12" })).find((row) => row.includes("Al Noor"))).toBe("C-001 | Al Noor Traders | 0300-0000001 | Lahore | hamza@balance.test | 6000 |  | 05-11-2026 | 4000");
+    expect((await tableOf(as.owner, { on: "2026-11-12" })).find((row) => row.includes("Al Noor"))).toBe("C-001 | Al Noor Traders | 0300-0000001 | Lahore | S-008 Hamza | 6000 |  | 05-11-2026 | 4000");
     expect((await tableOf(as.owner, { on: "2026-06-30" }))[0]).toBe(" | Total owed by 0 customers |  |  |  | 0 | 0 |  | ");
   });
 
@@ -340,7 +340,7 @@ describe.skipIf(!hasDb)("the balance summary", { timeout: 300_000 }, () => {
     expect(inBranch.main.table.period).toContain("Totals are only for the branch North");
     expect([inBranch.totals!.owing, inBranch.totals!.inCredit, inBranch.totals!.net.toFixed()]).toEqual([0, 0, "0"]);
     expect(inBranch.main.table.notes.some((note) => note.startsWith("A branch's figures"))).toBe(true);
-    expect((await tableOf(as.owner, { on: "2026-11-05", branch: north }))[1]).toBe("C-002 | Bilal Autos |  | Karachi | sana@balance.test | 6000 | 6000 |  | ");
+    expect((await tableOf(as.owner, { on: "2026-11-05", branch: north }))[1]).toBe("C-002 | Bilal Autos |  | Karachi | S-009 Sana | 6000 | 6000 |  | ");
     expect((await tableOf(as.owner, { view: "change", from: "2026-11-01", to: "2026-11-30", branch: north })).filter((row) => /^(03|10)-11|The whole/.test(row))).toEqual([
       "03-11-2026 | 0 | 6000 |  |  | 6000",
       "10-11-2026 | 6000 |  | -6000 |  | 0",
@@ -434,7 +434,7 @@ describe.skipIf(!hasDb)("the balance summary", { timeout: 300_000 }, () => {
     expect((await tableOf(as.owner, { on: "2026-12-15", branch: main })).some((row) => row.includes("Daud"))).toBe(false);
     // On the 5th the invoice of Daud Stores stood settled twice: 1,000 in credit, though no advance was taken.
     const between = await tableOf(as.owner, { on: "2026-12-05", city: "Lahore" });
-    expect(between.find((row) => row.includes("Daud"))).toBe("C-004 | Daud Stores |  | lahore | hamza@balance.test | 1000 |  | 03-12-2026 | 1000");
+    expect(between.find((row) => row.includes("Daud"))).toBe("C-004 | Daud Stores |  | lahore | S-008 Hamza | 1000 |  | 03-12-2026 | 1000");
     expect(await tableOf(as.owner, { view: "due", on: "2026-12-05" })).toContain("Difference |  | 0");
 
     // Today, it is the unpaid invoices of Aged receivables, customer by customer.

@@ -8,7 +8,7 @@ import type { SalesPerson } from "./rules";
 /**
  * Everyone a sale is or was credited to, by name, inside a transaction the caller already holds.
  * Those who read sales are given the whole team; anyone else only themselves and the people below
- * them (app.sales_team, drizzle/0055_sales_people.sql).
+ * them (app.sales_team, drizzle/0058_sales_people.sql).
  */
 export async function selectSalesTeam(tx: Tx): Promise<SalesPerson[]> {
   const rows = await tx.execute<{

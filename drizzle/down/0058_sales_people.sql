@@ -1,4 +1,4 @@
--- Reverses drizzle/0055_sales_people.sql. Never run automatically. Run it by hand, as postgres,
+-- Reverses drizzle/0058_sales_people.sql. Never run automatically. Run it by hand, as postgres,
 -- only after showing it to the founder and getting a yes. Put the earlier app back first.
 --
 -- It removes the sales team's codes and names (the employee list keeps its own). It stops, changing
@@ -125,6 +125,6 @@ DROP FUNCTION app.sales_person_offered(uuid, uuid);
 DROP FUNCTION app.my_sales_people();
 DROP FUNCTION app.sales_person_name(text);
 DROP FUNCTION app.new_sales_person_code(uuid);
--- The row drizzle-kit wrote for 0055_sales_people (its "when" in drizzle/meta/_journal.json).
-DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1798031589116;
+-- The row drizzle-kit wrote for 0058_sales_people (its "when" in drizzle/meta/_journal.json).
+DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1798037359083;
 COMMIT;

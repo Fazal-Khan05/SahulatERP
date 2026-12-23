@@ -211,7 +211,7 @@ describe.skipIf(!hasDb)("payroll runs", () => {
     const [basis] = await admin<{ keys: string[] }[]>`select array(select jsonb_object_keys(commission_basis) order by 1) as keys from public.payslips where id = ${a.id}`;
     expect(basis.keys).toEqual(["digest", "gross", "owed"]);
     // A payroll administrator links nobody else's login, and puts their own on no employee who is already there: that
-    // employee's sales would become theirs (drizzle/0055_sales_people.sql). The owner links anyone's.
+    // employee's sales would become theirs (drizzle/0058_sales_people.sql). The owner links anyone's.
     expect(await codeOf(as.payroll_administrator, sql`update public.employees set user_id = ${outsider} where tenant_id = ${tenant} and code = 'E-002'`)).toBe("SE358");
     expect(await codeOf(as.payroll_administrator, sql`update public.employees set user_id = ${userIds.payroll_administrator} where tenant_id = ${tenant} and code = 'E-002'`)).toBe("SE463");
     expect(await codeOf(as.payroll_administrator, sql`update public.employees set user_id = null where tenant_id = ${tenant} and code = 'E-002'`)).toBeUndefined();

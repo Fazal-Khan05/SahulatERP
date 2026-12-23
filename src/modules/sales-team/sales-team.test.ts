@@ -14,6 +14,9 @@ import { seedAccounts } from "@/modules/ledger/commands";
 import { openFiscalYear } from "@/modules/numbering/commands";
 import { createParty } from "@/modules/parties/commands";
 import { saveEmployee } from "@/modules/payroll/commands";
+import { getBalanceSummary } from "@/modules/recovery/balance-queries";
+import { readBalanceFilter } from "@/modules/recovery/balance-rules";
+import { getPrintableDocument } from "@/modules/sales-print/queries";
 import { postReceipt, saveReceiptDraft } from "@/modules/receipts/commands";
 import { orderFromQuotation, postInvoice, saveInvoiceDraft, saveSalesDraft, startInvoice, submitSalesDocument } from "@/modules/sales/commands";
 import { getSalesDocument, listSalesDocuments } from "@/modules/sales/queries";
@@ -164,6 +167,12 @@ describe.skipIf(!hasDb)("salespeople by code and name", () => {
 
     const invoice = await sell(manager, "100", nadeem);
     expect((await getSalesDocument(owner, invoice))!.shares.map((s) => [s.userId, s.percent.toFixed()])).toEqual([[nadeem, "100"]]);
+    // The printed invoice and the balance summary name him too, for whoever reads them.
+    for (const who of [owner, accountant, manager]) expect((await getPrintableDocument(who, invoice))!.salesperson, who.role).toBe("E-012 Nadeem Akhtar");
+    const owed = async (person: string | null) => (await getBalanceSummary(owner, readBalanceFilter({ on: "2026-11-03", ...(person ? { person } : {}) }, "2026-11-30"))).main.table;
+    expect(JSON.stringify(await owed(null))).toContain("E-012 Nadeem Akhtar");
+    expect(JSON.stringify(await owed(nadeem))).toContain("Corner Shop");
+    expect(JSON.stringify(await owed(logins.omar))).not.toContain("Corner Shop");
     const earned = async () => (await getEarned(owner)).people.map((p) => `${p.name}: ${p.totals.earned.toFixed()} earned, ${p.totals.released.toFixed()} released, ${p.totals.paid.toFixed()} paid`);
     expect(await earned()).toEqual(["E-012 Nadeem Akhtar: 500 earned, 0 released, 0 paid", "S-003 Sales Manager: 100 earned, 0 released, 0 paid"]);
 
@@ -194,6 +203,24 @@ describe.skipIf(!hasDb)("salespeople by code and name", () => {
     const register = await getSalesReport(owner, "sales-register", { from: "2026-11-01", to: "2026-11-30", branchId: null });
     // The credit note is his too.
     expect(register.rows.filter((r) => JSON.stringify(r).includes("E-012 Nadeem Akhtar"))).toHaveLength(2);
+  });
+
+  it("names no salesperson for a sale an accountant wrote with nobody credited, on the payroll or not, unless one is credited to them", async () => {
+    const other = (await createParty(owner, "customer", { name: "Second Shop", code: "C-002" })).id;
+    const first = shop;
+    shop = other;
+    try {
+      await saveEmployee(owner, null, employee({ code: "E-040", name: "Asma Books", userId: logins.accountant }));
+      const uncredited = await sell(accountant, "1", null);
+      const row = async () => JSON.stringify((await getBalanceSummary(owner, readBalanceFilter({ on: "2026-11-03" }, "2026-11-30"))).main.table.rows.find((r) => JSON.stringify(r).includes("Second Shop")));
+      expect((await getPrintableDocument(owner, uncredited))!.salesperson).toBeNull();
+      expect(await row()).not.toContain("Asma");
+      const credited = await sell(owner, "1", logins.accountant);
+      expect((await getPrintableDocument(owner, credited))!.salesperson).toBe("E-040 Asma Books");
+      expect(await row()).toContain("E-040 Asma Books");
+    } finally {
+      shop = first;
+    }
   });
 
   it("leaves a signed-in salesperson seeing their own sales and commission, and nobody else's", async () => {

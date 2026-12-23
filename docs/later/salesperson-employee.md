@@ -1,4 +1,4 @@
-# Salespeople by code and name (Round 1, `salesperson-employee`, migration 0055)
+# Salespeople by code and name (Round 1, `salesperson-employee`, migration 0058)
 
 The founder decided: the salesperson on a sale is picked by employee code and name, not by login
 email; any employee can be picked and earns commission, with or without a login; and there is no
@@ -37,7 +37,8 @@ the employee list, which the same people see as before.
 - **One Salesperson box** on quotations, orders, invoices and counter sales, found by any part of
   the code or name. Stored as 100 underneath. No percentage and no second person.
 - **Code and name everywhere a salesperson is shown**: sales documents, sales reports, plans, the
-  hierarchy, commission earned, payments and statements, on screen and printed. Customers carry no
+  hierarchy, commission earned, payments and statements, on screen and printed. Since the merge with Version 1.18
+  also on printed invoices (all four templates), the balance summary and the product summary. Customers carry no
   salesperson, so the customer screens have nothing to change.
 - **Old shared sales** keep their split, commission and reports. An old shared draft shows its split
   and keeps it unless one person is chosen.
@@ -57,7 +58,10 @@ the employee list, which the same people see as before.
 5. When a quotation becomes an order and its salesperson has left, the order starts with nobody
    credited, for whoever checks it to choose.
 6. A sale with nobody credited is still filed under whoever wrote it, as before.
-7. The history on a sale ("submitted by ...") still shows the email of whoever did it. That is who
+7. A sale an accountant or storekeeper entered with nobody credited has no salesperson on the printed
+   invoice, the balance summary or the sales register, even when they are on the employee list.
+   Crediting them by name shows them.
+8. The history on a sale ("submitted by ...") still shows the email of whoever did it. That is who
    pressed the button, not who sold.
 
 ## What is left
@@ -69,6 +73,7 @@ the employee list, which the same people see as before.
 - A login that already sold and an employee who already sold cannot be joined into one person.
 - The migration holds the members and employee tables until it finishes, so everyone waits: 2 to 4
   seconds with 300,000 commission rows on this Mac. Run it at a quiet time.
+- `app.salesperson_names()` from the invoice templates (0057) is no longer used: it knows members only.
 - `app.sales_people()` (names by email) is still used for the history on a sale.
 
 ## How it was checked
@@ -77,6 +82,9 @@ the employee list, which the same people see as before.
   row, payment and journal, and every statement and sales-by-salesperson report as each kind of
   member sees it, was written out before and after the migration: identical. The same on the
   300,000-row speed-check company.
+- After merging Version 1.18 the first comparison was repeated on the test companies: identical. None of
+  0053 to 0057 changes a function or policy this migration edits. The 300,000-row one was run before
+  that merge.
 - `src/modules/sales-team/sales-team.test.ts`: someone with no login sells, earns, has a return taken
   back and is paid; what a signed-in salesperson sees; each way a login and an employee are linked.
 - The undo file was run on a copy: every function, policy, trigger and link is as it was. It refuses

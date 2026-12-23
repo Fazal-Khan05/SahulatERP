@@ -174,7 +174,7 @@ async function AllProducts({ session, filter, dates, branches, query }: { sessio
               </Link>
             ))}
           </div>
-          {rows.length === 0 ? <p className="text-muted-foreground">No products yet.</p> : <ReportTableView table={table} links={{ column: 0, to: rows.map((row) => `${PATH}?item=${row.id}${branch ? `&${branch}` : ""}`) }} />}
+          {rows.length === 0 ? <p className="text-muted-foreground">No products yet.</p> : <ReportTableView table={table} links={{ column: 0, hrefs: rows.map((row) => `${PATH}?item=${row.id}${branch ? `&${branch}` : ""}`) }} />}
         </Card>
       </div>
     </>
@@ -237,7 +237,7 @@ async function OneProduct({ session, filter, dates, branches, query }: { session
               <Downloads query={query} part="buyers" />
             </div>
           </div>
-          <ReportTableView table={bought} links={buyers.view === "sales" ? { column: 1, to: buyers.rows.map((row) => `/sales/${row.documentId}`) } : undefined} />
+          <ReportTableView table={bought} links={buyers.view === "sales" ? { column: 1, hrefs: buyers.rows.map((row) => `/sales/${row.documentId}`) } : undefined} />
         </Card>
       </div>
     </>

@@ -3,7 +3,7 @@ import { adminSql, type AdminSql } from "../tests/support/admin-db";
 import { createUser, hasE2EEnv, type TestUser } from "./support/admin";
 import { createCompany, signIn, test } from "./support/ui";
 
-// Home's "Needs attention" on screen: each line has a count and a link, and shows only to a role
+// Home's "Approvals and alerts" on screen: each line has a count and a link, and shows only to a role
 // that can read the thing. The counts behind every line, and what a member limited to a branch is
 // shown, are tested against the database in src/modules/alerts.
 
@@ -53,7 +53,7 @@ test("the owner's Home lists what needs them, each line with a count and a link"
   await sql`insert into public.payment_promises (tenant_id, customer_id, amount, made_on, promised_on, created_by) values (${tenantId}, ${customer.id}, 5000, ${inDays(-3)}, ${inDays(0)}, ${owner.id})`;
 
   await page.goto("/");
-  const card = page.getByRole("list", { name: "Needs attention" });
+  const card = page.getByRole("list", { name: "Approvals and alerts" });
   await expect(card).toBeVisible();
   await expect(page.getByTestId("alert-reorder").getByTestId("alert-count")).toHaveText("2");
   await expect(page.getByTestId("alert-reorder")).toContainText("2 items are at or below their reorder level");
@@ -82,5 +82,5 @@ test("a role that reads none of it is told nothing needs attention", async ({ pa
   await signIn(page, payroll);
   await page.goto("/");
   await expect(page.getByText("Nothing needs your attention.").filter({ visible: true })).toHaveCount(1);
-  await expect(page.getByRole("list", { name: "Needs attention" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Approvals and alerts" })).toHaveCount(0);
 });

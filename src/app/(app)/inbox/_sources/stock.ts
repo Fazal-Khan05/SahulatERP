@@ -10,7 +10,7 @@ export const waiting: InboxSource = async (session) => {
   return counts.map((count) => ({
     key: `stock-count-${count.id}`,
     href: `/stock/counts/${count.id}`,
-    title: `Post or send back: stock count of ${count.warehouse}`,
+    title: `Post or send back: inventory count of ${count.warehouse}`,
     detail: `${count.counted} of ${count.lines} items counted, dated ${formatIsoDate(count.date)}`,
   }));
 };

@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 import { formatAmount } from "@/lib/money";
 import { can, type MemberRole, type ModuleState } from "@/modules/tenant/rules";
 
-// Pure rules for the "Needs attention" card on Home: which lines a member may be shown, and the
+// Pure rules for the "Approvals and alerts" card on Home: which lines a member may be shown, and the
 // words of each. No I/O. Nothing here is stored; queries.ts counts what the books hold today.
 
 export const ALERT_KEYS = ["reorder", "overdue", "cheques", "promises", "bills", "orders", "draft-invoices", "draft-bills", "draft-counts"] as const;
@@ -107,7 +107,7 @@ export function lineFor<K extends AlertKey>(key: K, found: AlertCounts[K]): Aler
     }
     case "draft-counts": {
       const { count } = c as AlertCounts["draft-counts"];
-      return count === 0 ? null : { key, href: "/stock/counts", title: many(count, "draft stock count is", "draft stock counts are") + ` over ${DRAFT_DAYS} days old`, detail: "Finish or delete", count, amount: null, urgent: false };
+      return count === 0 ? null : { key, href: "/stock/counts", title: many(count, "draft inventory count is", "draft inventory counts are") + ` over ${DRAFT_DAYS} days old`, detail: "Finish or delete", count, amount: null, urgent: false };
     }
   }
 }

@@ -12,7 +12,7 @@ import { can } from "@/modules/tenant/rules";
 import { ReportTableView } from "../../../../(app)/reports/_parts/report-table";
 import { loadStockFilter } from "../../../../(app)/stock-reports/_parts/load";
 
-export const metadata: Metadata = { title: "Stock report" };
+export const metadata: Metadata = { title: "Inventory report" };
 
 // A stock report on the company's letterhead, for the printer or for saving as a PDF.
 export default function PrintStockReportPage({ params, searchParams }: PageProps<"/print/stock-reports/[report]">) {

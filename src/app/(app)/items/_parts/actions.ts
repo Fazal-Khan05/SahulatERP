@@ -20,7 +20,7 @@ function refusal(context: string, error: unknown): FormState {
 /** The session, or a refusal when Stock is switched off: a module that is off is closed, not just hidden. */
 async function open(): Promise<{ session: Awaited<ReturnType<typeof requireTenant>> } | { closed: FormState }> {
   const session = await requireTenant();
-  return session.modules.inventory ? { session } : { closed: { error: "Stock is switched off for this company." } };
+  return session.modules.inventory ? { session } : { closed: { error: "Inventory is switched off for this company." } };
 }
 
 export async function saveItemAction(id: string | null, _: FormState, formData: FormData): Promise<FormState> {

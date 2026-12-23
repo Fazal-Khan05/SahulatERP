@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { adminSql, type AdminSql } from "../tests/support/admin-db";
 import { seedStock } from "../tests/support/stock";
-import { createUser, hasE2EEnv, type TestUser } from "./support/admin";
+import { createUser, hasE2EEnv, salespersonLabel, type TestUser } from "./support/admin";
 import { createCompany, signIn, test } from "./support/ui";
 
 // Step 39 on screen: a salesperson's commission statement shows the sale and what the customer's
@@ -39,6 +39,10 @@ const visible = (page: Page, testId: string) => shown(page.getByTestId(testId));
 const lines = (page: Page) => shown(page.getByRole("table", { name: "Commission statement" })).locator("tbody tr");
 const listed = (page: Page) => shown(page.getByRole("table", { name: "Commission statements" })).locator("tbody tr");
 
+/** How the screens name each of them, by code and name. */
+const names = new Map<string, string>();
+const named = (user: TestUser) => names.get(user.id)!;
+
 test("a salesperson's statement shows the sale and what the customer's payment released", async ({ page }) => {
   await signIn(page, owner);
   await createCompany(page, "E2E Commission Statement Traders");
@@ -48,6 +52,7 @@ test("a salesperson's statement shows the sale and what the customer's payment r
     (${tenantId}, ${seller.id}, ${seller.email}, 'salesperson', ${owner.id}),
     (${tenantId}, ${other.id}, ${other.email}, 'salesperson', ${owner.id}),
     (${tenantId}, ${accountant.id}, ${accountant.email}, 'accountant', ${owner.id})`;
+  for (const user of [manager, seller, other]) names.set(user.id, await salespersonLabel(sql, tenantId, user.id));
   // A new company finishes setup with Commissions off; the owner switches it on.
   await sql`insert into public.modules_enabled (tenant_id, module, enabled, created_by, updated_by) values (${tenantId}, 'commissions', true, ${owner.id}, ${owner.id})
     on conflict (tenant_id, module) do update set enabled = true`;
@@ -122,15 +127,15 @@ test("a manager sees their own statement and their team's", async ({ page }) => 
   await signIn(page, manager);
   await page.goto("/commissions/statements");
   await expect(listed(page)).toHaveCount(2);
-  await expect(listed(page).filter({ hasText: seller.email })).toHaveCount(1);
-  await expect(listed(page).filter({ hasText: other.email })).toHaveCount(0);
-  await listed(page).filter({ hasText: manager.email }).getByRole("link").click();
+  await expect(listed(page).filter({ hasText: named(seller) })).toHaveCount(1);
+  await expect(listed(page).filter({ hasText: named(other) })).toHaveCount(0);
+  await listed(page).filter({ hasText: named(manager) }).getByRole("link").click();
   await expect(lines(page).nth(1)).toContainText("Earned at the 0.5% team rate");
-  await expect(lines(page).nth(1)).toContainText(`sold by ${seller.email}`);
+  await expect(lines(page).nth(1)).toContainText(`sold by ${named(seller)}`);
   await expect(visible(page, "commission-statement-earned")).toHaveText("50.00");
   await page.goto("/commissions/statements");
-  await listed(page).filter({ hasText: seller.email }).getByRole("link").click();
-  await expect(page.getByRole("heading", { name: `Commission statement: ${seller.email}` })).toBeVisible();
+  await listed(page).filter({ hasText: named(seller) }).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: `Commission statement: ${named(seller)}` })).toBeVisible();
   await expect(visible(page, "commission-statement-earned")).toHaveText("200.00");
   await page.goto(`/commissions/statements/${other.id}`);
   await expect(page.getByText("This page could not be found.")).toBeVisible();
@@ -143,7 +148,7 @@ test("the owner sees everyone's, prints a statement and downloads its PDF", asyn
   await shown(page.getByRole("link", { name: "Commission statements" })).click();
   await expect(page).toHaveURL(/\/commissions\/statements$/);
   await expect(listed(page)).toHaveCount(2);
-  await listed(page).filter({ hasText: seller.email }).getByRole("link").click();
+  await listed(page).filter({ hasText: named(seller) }).getByRole("link").click();
   await expect(page.getByRole("link", { name: "Approve and pay" })).toBeVisible();
   const statement = page.url();
   const query = new URL(statement).search;
@@ -151,7 +156,7 @@ test("the owner sees everyone's, prints a statement and downloads its PDF", asyn
   await visible(page, "commission-statement-print").click();
   await expect(page.getByTestId("print-header")).toContainText("E2E Commission Statement Traders");
   await expect(page.getByRole("heading", { name: "Commission statement" })).toBeVisible();
-  await expect(page.getByTestId("commission-statement-person")).toHaveText(seller.email);
+  await expect(page.getByTestId("commission-statement-person")).toHaveText(named(seller));
   await expect(lines(page)).toHaveCount(3);
 
   const pdf = await page.request.get(`/print/commission-statement/${seller.id}/pdf${query}`);

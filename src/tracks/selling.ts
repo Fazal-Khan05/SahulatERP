@@ -49,6 +49,10 @@ export const permissions = {
   "customer_refund.manage": ["owner", "accountant"],
   "bad_debt.read": ["owner", "accountant", "auditor"],
   "bad_debt.manage": ["owner", "accountant"],
+  // The sales team by code and name (2026-12-23): who can be credited with a sale. Only the owner
+  // adds to it. The policies in drizzle/0055_sales_people.sql name the same roles.
+  "sales_team.read": ["owner", "accountant", "auditor", "sales_manager"],
+  "sales_team.manage": ["owner"],
 } as const satisfies TrackPermissions;
 
 /**

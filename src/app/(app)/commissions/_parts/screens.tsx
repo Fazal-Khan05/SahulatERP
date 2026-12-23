@@ -9,11 +9,12 @@ import { formatAmount } from "@/lib/money";
 import { getPlan, listPlans, listRateChoices, listTeam, type Plan, type TeamMember } from "@/modules/commissions/queries";
 import { PLAN_KIND_LABELS } from "@/modules/commissions/rules";
 import { formatIsoDate } from "@/modules/currencies/rules";
-import { ROLE_LABELS, can, type MemberRole } from "@/modules/tenant/rules";
+import { ROLE_LABELS, can } from "@/modules/tenant/rules";
+import { PersonPicker } from "../../sales/_parts/person-picker";
 import { deletePlanAction, savePlanAction, setManagerAction } from "./actions";
 import { PlanFields, type PlanInitial } from "./plan-fields";
 
-const SELECT = "h-8 min-w-0 rounded-lg border border-input bg-card px-2 text-sm";
+const choicesOf = (team: TeamMember[]) => team.map((member) => ({ id: member.userId, label: member.label, code: member.label.split(" ")[0] }));
 
 function refusal(session: TenantSession): string | null {
   if (!session.modules.commissions) return "Commissions is switched off for this company.";
@@ -48,7 +49,7 @@ export async function CommissionsScreen() {
   }
   const owner = can(session.role, "commission.manage");
   const [plans, team] = await Promise.all([listPlans(session), listTeam(session)]);
-  const nameOf = (userId: string | null) => (userId === null ? "Everyone else (default)" : (team.find((m) => m.userId === userId)?.email ?? "A former member"));
+  const nameOf = (userId: string | null) => (userId === null ? "Everyone else (default)" : (team.find((m) => m.userId === userId)?.label ?? "Someone who has left"));
   const today = todayIso(new Date());
   return (
     <>
@@ -95,6 +96,15 @@ export async function CommissionsScreen() {
           )}
         </Card>
         <Card title="Who reports to whom">
+          {can(session.role, "sales_team.read") ? (
+            <p className="mb-3 text-sm text-muted-foreground">
+              Everyone a sale can be credited to, with or without a login. {owner ? "Add someone, or change a code or a name, on the " : "The whole list is on the "}
+              <Link href="/settings/sales-team" className="font-semibold text-primary hover:underline">
+                sales team
+              </Link>{" "}
+              page.
+            </p>
+          ) : null}
           {team.length === 0 ? (
             <Empty>The sales team has nobody in it yet.</Empty>
           ) : (
@@ -102,23 +112,33 @@ export async function CommissionsScreen() {
               <table aria-label="Sales team" className="w-full min-w-[560px] text-left text-sm">
                 <thead className="border-b text-muted-foreground">
                   <tr>
-                    <th className="py-2 pr-4 font-medium">Member</th>
-                    <th className="py-2 pr-4 font-medium">Role</th>
+                    <th className="py-2 pr-4 font-medium">Salesperson</th>
+                    <th className="py-2 pr-4 font-medium">Signs in as</th>
                     <th className="py-2 font-medium">Reports to</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {team.map((member) => (
+                  {team.filter((member) => member.listed).map((member) => (
                     <tr key={member.userId}>
-                      <td className="py-2 pr-4">{member.email}</td>
-                      <td className="py-2 pr-4">{ROLE_LABELS[member.role as MemberRole] ?? member.role}</td>
-                      <td className="py-2">{owner ? <ManagerForm member={member} team={team} /> : (team.find((m) => m.userId === member.managerUserId)?.email ?? "Nobody")}</td>
+                      <td className="py-2 pr-4">{member.label}</td>
+                      <td className="py-2 pr-4">{member.role === null ? <span className="text-muted-foreground">Does not sign in</span> : ROLE_LABELS[member.role]}</td>
+                      <td className="py-2">{owner ? <ManagerForm member={member} team={team} /> : (team.find((m) => m.userId === member.managerUserId)?.label ?? "Nobody")}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+          {owner && team.some((member) => !member.listed) ? (
+            <div className="mt-4 border-t pt-4">
+              <p className="mb-2 text-sm font-semibold">Someone else from the employee list</p>
+              <ActionForm action={setManagerAction.bind(null, null)} submitLabel="Save" compact>
+                <PersonPicker name="personId" label="Employee" people={choicesOf(team.filter((member) => !member.listed))} className="w-56" />
+                <span className="text-sm text-muted-foreground">reports to</span>
+                <PersonPicker name="managerUserId" label="Their manager" people={choicesOf(team)} className="w-56" />
+              </ActionForm>
+            </div>
+          ) : null}
         </Card>
       </div>
     </>
@@ -128,16 +148,15 @@ export async function CommissionsScreen() {
 function ManagerForm({ member, team }: { member: TeamMember; team: TeamMember[] }) {
   return (
     <ActionForm action={setManagerAction.bind(null, member.userId)} submitLabel="Save" compact>
-      <select name="managerUserId" defaultValue={member.managerUserId ?? ""} aria-label={`Who ${member.email} reports to`} className={SELECT}>
-        <option value="">Nobody</option>
-        {team
-          .filter((other) => other.userId !== member.userId)
-          .map((other) => (
-            <option key={other.userId} value={other.userId}>
-              {other.email}
-            </option>
-          ))}
-      </select>
+      <PersonPicker
+        key={member.managerUserId ?? ""}
+        name="managerUserId"
+        label={`Who ${member.label} reports to`}
+        people={choicesOf(team.filter((other) => other.userId !== member.userId))}
+        defaultId={member.managerUserId}
+        placeholder="Nobody"
+        className="w-56"
+      />
     </ActionForm>
   );
 }
@@ -183,7 +202,7 @@ export async function PlanScreen({ id }: { id: string | null }) {
       <div className="flex max-w-3xl flex-col gap-5">
         <Card>
           <ActionForm action={savePlanAction.bind(null, id)} submitLabel="Save plan">
-            <PlanFields initial={initial} people={team.map((m) => ({ userId: m.userId, label: m.email }))} categories={choices.categories} classes={choices.classes} />
+            <PlanFields initial={initial} people={choicesOf(team)} categories={choices.categories} classes={choices.classes} />
           </ActionForm>
         </Card>
         {plan ? (

@@ -64,7 +64,10 @@ export type RawDocument = {
   furtherTaxExcluded?: unknown;
   /** One entry per row of the form, in order; rows left wholly empty are skipped and not counted. */
   lines?: readonly RawLine[];
+  /** The screens send one person at 100, or nobody. */
   shares?: readonly RawShare[];
+  /** True to leave a saved draft's shares as they are: one written when a sale could still be shared. */
+  keepShares?: boolean;
 };
 
 export type DraftLine = {
@@ -90,6 +93,7 @@ export type Draft = {
   furtherTaxExcluded: boolean;
   lines: DraftLine[];
   shares: Share[];
+  keepShares?: boolean;
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -189,6 +193,7 @@ export function readDraft(raw: RawDocument): { ok: true; draft: Draft } | { ok: 
       furtherTaxExcluded: raw.furtherTaxExcluded === true || raw.furtherTaxExcluded === "on" || raw.furtherTaxExcluded === "true",
       lines,
       shares: shares.shares,
+      ...(raw.keepShares === true ? { keepShares: true } : {}),
     },
   };
 }

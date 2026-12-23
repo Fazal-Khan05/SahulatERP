@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { adminSql, deleteTenants } from "../../tests/support/admin-db";
+import { adminSql, deleteTenants, type AdminSql } from "../../tests/support/admin-db";
 import { freshCode } from "./two-step";
 
 // Test support only. Everything here works on synthetic accounts whose address ends in
@@ -90,6 +90,12 @@ export async function emailLink(
 }
 
 /** Removes every synthetic account and the companies they created. */
+/** How the screens name a member on the sales team: "S-002 Their Name". */
+export async function salespersonLabel(sql: AdminSql, tenantId: string, userId: string): Promise<string> {
+  const [person] = await sql<{ code: string; name: string }[]>`select code, name from public.sales_people where tenant_id = ${tenantId} and id = ${userId}`;
+  return `${person.code} ${person.name}`;
+}
+
 export async function removeE2EData(): Promise<void> {
   const sql = adminSql();
   try {

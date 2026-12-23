@@ -93,7 +93,7 @@ test("an owner reads the sales analysis, each report agreeing with the books", a
   await expect(row(page, "Sales by item", "HL-1")).toContainText("8,000.00");
   await expect(row(page, "Sales by item", "Difference")).toContainText("0.00");
   await page.goto("/sales-reports/sales-by-salesperson");
-  await expect(row(page, "Sales by salesperson", owner.email)).toContainText("8,000.00");
+  await expect(row(page, "Sales by salesperson", "S-001 ")).toContainText("8,000.00");
   await expect(row(page, "Sales by salesperson", "Difference")).toContainText("0.00");
   await page.goto("/sales-reports/sales-by-city");
   await expect(row(page, "Sales by city", "Lahore")).toContainText("5,000.00");

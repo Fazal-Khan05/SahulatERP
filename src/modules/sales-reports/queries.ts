@@ -71,13 +71,18 @@ async function grouped(tx: Tx, ctx: TenantContext, filter: SalesFilter, group: S
     case "salesperson":
       // Each line counts each person's share: its own, or its invoice line's for a credit note, or the document's one salesperson in full.
       rows = [...(await tx.execute<Grouped>(sql`
-        with people as materialized (select * from app.sales_people())
-        select coalesce(max(sp.email), case when x.key is null then 'No salesperson' else 'A member who has left' end) as label,
+        with people as materialized (
+          -- By code and name; a login given to someone who already sold without one counts as that person.
+          select s.id, coalesce(s.same_as, s.id) as person, p.code || ' ' || p.name as label
+          from public.sales_people s
+          join public.sales_people p on p.tenant_id = s.tenant_id and p.id = coalesce(s.same_as, s.id)
+          where s.tenant_id = ${ctx.tenantId})
+        select coalesce(max(sp.label), 'No salesperson') as label,
                null::text as detail, null::text as unit, null::text as quantity,
                round(sum(x.amount), 4)::text as amount, ${cost} as cost
         from ${analysis(filter, "salesperson")} x
-        left join people sp on sp.user_id = x.key
-        group by x.key`))];
+        left join people sp on sp.id = x.key
+        group by coalesce(sp.person, x.key)`))];
       break;
   }
   return rows.map((row) => ({ label: row.label, detail: row.detail, quantity: row.quantity === null ? null : d(row.quantity), unit: row.unit, amount: d(row.amount), cost: row.cost === null ? null : d(row.cost) }));

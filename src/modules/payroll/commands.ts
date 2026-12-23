@@ -45,6 +45,10 @@ function employeeRefusal(error: unknown): UserError | null {
   if (code === "SE322") return new UserError("A daily employee is paid a daily wage, and a monthly employee basic pay and allowances.");
   // Step 41's guard (drizzle/0040_payroll_runs.sql): whose commission a payroll run carries.
   if (code === "SE358") return new UserError("Only the owner links an employee to someone else's login.");
+  // The sales team's codes and logins (drizzle/0055_sales_people.sql).
+  if (code === "SE460") return new UserError("Someone else on the sales team already has this code. Use another code, or change theirs under Settings, Sales team.");
+  if (code === "SE461") return new UserError("That login already is someone else on the sales team, with sales, a plan or an employee record of their own, so the two cannot be made one person. Choose another login, or none.");
+  if (code === "SE463") return new UserError("This employee is on the sales team. Only the owner can change which login they have, or add someone from the sales team to the employee list.");
   return null;
 }
 

@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatAmount } from "@/lib/money";
+import { findPeople } from "@/modules/sales-team/rules";
 import type { SalesFormState } from "./actions";
 import { Picker, type Choice } from "./picker";
+import { NOBODY_FOUND } from "./salesperson-field";
 
 type Unit = { id: string; code: string; factor: string };
 type Row = {
@@ -25,7 +27,6 @@ type Row = {
   listPrice: string | null;
   discountPercent: string;
 };
-type ShareRow = { key: number; userId: string; percent: string };
 type Credit = { limit: string | null; receivable: string; openOrders: string };
 
 export type SalesFormProps = {
@@ -38,7 +39,10 @@ export type SalesFormProps = {
   taxed: boolean;
   pricesIncludeTax: boolean;
   warehouses: { id: string; name: string }[];
-  salesPeople: { userId: string; email: string }[];
+  /** Everyone a sale can be credited to today, by code and name. */
+  salesPeople: Choice[];
+  /** Where the owner adds someone who is not in the list; null for anyone else. */
+  salesTeamHref: string | null;
   /** The document being changed, so its own total is left out of the customer's other orders. */
   documentId: string | null;
   initial: {
@@ -51,7 +55,10 @@ export type SalesFormProps = {
     furtherTaxExcluded: boolean;
     /** `priceTyped` is false for a line saved at the price lists' own price: it follows the lists again when its unit changes. */
     lines: { item: Choice; name: string; units: Unit[]; unitId: string; quantity: string; unitPrice: string; priceTyped: boolean; listPrice: string | null; discountPercent: string }[];
-    shares: { userId: string; percent: string }[];
+    /** One person, or nobody. */
+    salesperson: Choice | null;
+    /** How a draft from before is shared, in words: "S-002 Ali 70%, S-003 Sara 30%". It stays so until someone is chosen. */
+    shared: string | null;
   };
   credit: Credit | null;
   /** Shown once, when a new document was saved as a draft but could not be submitted. */
@@ -92,7 +99,7 @@ type LineDefaults = { itemId: string; code: string; name: string; units: Unit[];
  * is found by typing its code or name; its price comes from the customer's price lists and can
  * be typed over. The amounts here are a guide: the server works every line out again, with tax.
  */
-export function SalesForm({ action, kind, moneyAccounts = [], taxed, pricesIncludeTax, warehouses, salesPeople, documentId, initial, credit: initialCredit, refused, needsReason }: SalesFormProps) {
+export function SalesForm({ action, kind, moneyAccounts = [], taxed, pricesIncludeTax, warehouses, salesPeople, salesTeamHref, documentId, initial, credit: initialCredit, refused, needsReason }: SalesFormProps) {
   const { state, ready, busy, run } = useFormAction(action);
   const nextKey = useRef(initial.lines.length + 10);
   const empty = (): Row => ({ key: (nextKey.current += 1), item: null, name: "", units: [], unitId: "", quantity: "", unitPrice: "", priceTyped: false, listPrice: null, discountPercent: "" });
@@ -100,7 +107,9 @@ export function SalesForm({ action, kind, moneyAccounts = [], taxed, pricesInclu
   const [date, setDate] = useState(initial.date);
   const [credit, setCredit] = useState<Credit | null>(initialCredit);
   const [rows, setRows] = useState<Row[]>(() => [...initial.lines.map((line, index) => ({ key: index, ...line })), { key: initial.lines.length + 5, item: null, name: "", units: [], unitId: "", quantity: "", unitPrice: "", priceTyped: false, listPrice: null, discountPercent: "" }]);
-  const [shares, setShares] = useState<ShareRow[]>(() => initial.shares.map((share, index) => ({ key: index, ...share })));
+  const [salesperson, setSalesperson] = useState<Choice | null>(initial.salesperson);
+  const [nobodyFound, setNobodyFound] = useState(false);
+  const [keepShares, setKeepShares] = useState(initial.shared !== null);
   const set = (key: number, change: Partial<Row>) => setRows((all) => all.map((row) => (row.key === key ? { ...row, ...change } : row)));
   const total = rows.reduce((sum, row) => sum.plus(rowAmount(row)), NIL);
   const askReason = state.needsReason ?? needsReason ?? false;
@@ -179,10 +188,8 @@ export function SalesForm({ action, kind, moneyAccounts = [], taxed, pricesInclu
           data.append("unitPrice", row.priceTyped ? row.unitPrice : "");
           data.append("discountPercent", row.discountPercent);
         }
-        for (const share of shares) {
-          data.append("shareUserId", share.userId);
-          data.append("sharePercent", share.percent);
-        }
+        if (keepShares) data.set("keepShares", "yes");
+        else data.set("salespersonId", salesperson?.id ?? (nobodyFound ? NOBODY_FOUND : ""));
         setRows([...filled, empty()]);
         run(data);
       }}
@@ -242,20 +249,47 @@ export function SalesForm({ action, kind, moneyAccounts = [], taxed, pricesInclu
           </div>
         )}
       </div>
-      {warehouses.length > 1 ? (
-        <div className="flex max-w-xs flex-col gap-1.5">
-          <Label htmlFor="warehouseId">Goods leave from</Label>
-          <select id="warehouseId" name="warehouseId" defaultValue={initial.warehouseId} required className={SELECT}>
-            {warehouses.map((warehouse) => (
-              <option key={warehouse.id} value={warehouse.id}>
-                {warehouse.name}
-              </option>
-            ))}
-          </select>
+      {warehouses.length > 1 ? null : <input type="hidden" name="warehouseId" value={warehouses[0]?.id ?? initial.warehouseId} />}
+      <div className="grid gap-4 sm:max-w-2xl sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="salesperson">Salesperson</Label>
+          {keepShares ? (
+            <div className="flex flex-col items-start gap-1.5 text-sm" data-testid="shared-sale">
+              <p>{initial.shared}</p>
+              <p className="text-xs text-muted-foreground">Shared when it was written, and it stays so unless you choose one person.</p>
+              <Button type="button" variant="outline" size="sm" onClick={() => setKeepShares(false)}>
+                Choose one salesperson
+              </Button>
+            </div>
+          ) : (
+            <>
+              <Picker id="salesperson" what={(typed) => findPeople(salesPeople, typed)} label="Salesperson" value={salesperson} onPick={setSalesperson} onUnknown={setNobodyFound} placeholder="Type a name or code" />
+              <p className="text-xs text-muted-foreground">
+                {nobodyFound ? <span className="text-destructive">Nobody has this name or code. Choose from the list, or empty the box. </span> : null}
+                {salesTeamHref ? (
+                  <a href={salesTeamHref} className="underline-offset-4 hover:underline">
+                    Someone missing? Add them to the sales team.
+                  </a>
+                ) : salesperson === null && !nobodyFound ? (
+                  "Leave empty if nobody is credited."
+                ) : null}
+              </p>
+            </>
+          )}
         </div>
-      ) : (
-        <input type="hidden" name="warehouseId" value={warehouses[0]?.id ?? initial.warehouseId} />
-      )}
+        {warehouses.length > 1 ? (
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor="warehouseId">Goods leave from</Label>
+            <select id="warehouseId" name="warehouseId" defaultValue={initial.warehouseId} required className={SELECT}>
+              {warehouses.map((warehouse) => (
+                <option key={warehouse.id} value={warehouse.id}>
+                  {warehouse.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+      </div>
 
       <div className="overflow-x-auto pb-1">
         <table aria-label="Lines" className="w-full min-w-[720px] text-left text-sm">
@@ -388,8 +422,8 @@ export function SalesForm({ action, kind, moneyAccounts = [], taxed, pricesInclu
         </fieldset>
       ) : null}
 
-      <details className="rounded-lg border px-3 py-2" open={initial.notes !== "" || initial.furtherTaxExcluded || shares.length > 1}>
-        <summary className="cursor-pointer text-sm font-medium">More: notes and salespeople</summary>
+      <details className="rounded-lg border px-3 py-2" open={initial.notes !== "" || initial.furtherTaxExcluded }>
+        <summary className="cursor-pointer text-sm font-medium">More: notes</summary>
         <div className="mt-3 flex flex-col gap-4">
           {kind === "quotation" ? (
             <div className="flex max-w-xs flex-col gap-1.5">
@@ -407,32 +441,6 @@ export function SalesForm({ action, kind, moneyAccounts = [], taxed, pricesInclu
               No further tax on this sale (the buyer is an end consumer, or the sale is otherwise left out by SRO 648)
             </label>
           ) : null}
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">Salespeople</legend>
-            {shares.length === 0 ? <p className="text-sm text-muted-foreground">Nobody is credited with this sale.</p> : null}
-            {shares.map((share, index) => (
-              <div key={share.key} className="flex max-w-md items-center gap-2">
-                <select aria-label={`Salesperson ${index + 1}`} value={share.userId} onChange={(event) => setShares((all) => all.map((other) => (other.key === share.key ? { ...other, userId: event.target.value } : other)))} className={SELECT}>
-                  <option value="">Choose a person</option>
-                  {salesPeople.map((person) => (
-                    <option key={person.userId} value={person.userId}>
-                      {person.email}
-                    </option>
-                  ))}
-                </select>
-                <Input aria-label={`Share percent ${index + 1}`} value={share.percent} onChange={(event) => setShares((all) => all.map((other) => (other.key === share.key ? { ...other, percent: event.target.value } : other)))} inputMode="decimal" autoComplete="off" className="w-20 text-right tabular-nums" />
-                <span className="text-sm text-muted-foreground">%</span>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove salesperson ${index + 1}`} onClick={() => setShares((all) => all.filter((other) => other.key !== share.key))}>
-                  ×
-                </Button>
-              </div>
-            ))}
-            <div>
-              <Button type="button" variant="outline" size="sm" onClick={() => setShares((all) => [...all, { key: (nextKey.current += 1), userId: "", percent: all.length === 0 ? "100" : "" }])}>
-                Add a salesperson
-              </Button>
-            </div>
-          </fieldset>
         </div>
       </details>
 

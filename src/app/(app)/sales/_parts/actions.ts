@@ -6,6 +6,7 @@ import { UserError, logFailure } from "@/lib/errors";
 import type { FormState } from "@/lib/form-state";
 import { NeedsReason, cancelDelivery, cancelSalesDocument, discardSalesDraft, orderFromQuotation, postDelivery, postInvoice, releaseSalesHold, saveDeliveryDraft, saveInvoiceDraft, saveSalesDraft, startDelivery, startInvoice, submitSalesDocument } from "@/modules/sales/commands";
 import type { EntryKind, RawDocument } from "@/modules/sales/rules";
+import { salespersonFrom } from "./salesperson-field";
 
 // The company always comes from the verified session, never from the form. Ids arrive bound to
 // the action and are checked again in the command.
@@ -34,8 +35,6 @@ function readForm(kind: EntryKind, formData: FormData): RawDocument {
   const quantities = formData.getAll("quantity");
   const unitPrices = formData.getAll("unitPrice");
   const discounts = formData.getAll("discountPercent");
-  const shareUsers = formData.getAll("shareUserId");
-  const sharePercents = formData.getAll("sharePercent");
   return {
     kind,
     date: formData.get("date"),
@@ -46,7 +45,7 @@ function readForm(kind: EntryKind, formData: FormData): RawDocument {
     notes: formData.get("notes"),
     furtherTaxExcluded: formData.get("furtherTaxExcluded"),
     lines: itemIds.map((itemId, index) => ({ itemId, unitId: unitIds[index], quantity: quantities[index], unitPrice: unitPrices[index], discountPercent: discounts[index] })),
-    shares: shareUsers.map((userId, index) => ({ userId, percent: sharePercents[index] })),
+    ...salespersonFrom(formData),
   };
 }
 

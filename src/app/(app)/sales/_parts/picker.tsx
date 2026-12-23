@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-export type Choice = { id: string; label: string; sub?: string };
+/** `code`: what names it exactly when typed in full, where the label says more than that. */
+export type Choice = { id: string; label: string; sub?: string; code?: string };
 
 /** Asks the server for the customers or items that match what was typed. */
 export async function lookUp(what: "customers" | "items", typed: string, signal?: AbortSignal): Promise<Choice[]> {
@@ -29,7 +30,8 @@ async function lookUpSurely(what: "customers" | "items", typed: string): Promise
 }
 
 type Props = {
-  what: "customers" | "items";
+  /** What to ask the server for; or, for a list the page already has, how to search it. */
+  what: "customers" | "items" | ((typed: string) => Choice[]);
   /** Read by screen readers and by the tests: "Customer", or "Item, line 2". */
   label: string;
   value: Choice | null;
@@ -37,6 +39,8 @@ type Props = {
   placeholder?: string;
   id?: string;
   className?: string;
+  /** Told when what is typed names nothing, and when it does again. */
+  onUnknown?: (unknown: boolean) => void;
 };
 
 /**
@@ -44,13 +48,17 @@ type Props = {
  * the code or name, move with the arrow keys, and Tab or Enter takes the highlighted match. A
  * code typed in full and left with Tab is taken without looking at the list at all.
  */
-export function Picker({ what, label, value, onPick, placeholder, id, className }: Props) {
+export function Picker({ what, label, value, onPick, placeholder, id, className, onUnknown }: Props) {
   const listId = useId();
   const [text, setText] = useState(value?.label ?? "");
   const [choices, setChoices] = useState<Choice[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [unknown, setUnknown] = useState(false);
+  const [unknown, setUnknownHere] = useState(false);
+  const setUnknown = (now: boolean) => {
+    setUnknownHere(now);
+    onUnknown?.(now);
+  };
   const pending = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // What the box shows follows the chosen value when the form sets it from outside.
@@ -80,6 +88,12 @@ export function Picker({ what, label, value, onPick, placeholder, id, className 
   const search = (typed: string) => {
     if (timer.current) clearTimeout(timer.current);
     pending.current?.abort();
+    if (typeof what === "function") {
+      setChoices(what(typed));
+      setActive(0);
+      setOpen(true);
+      return;
+    }
     const controller = new AbortController();
     pending.current = controller;
     timer.current = setTimeout(() => {
@@ -100,10 +114,10 @@ export function Picker({ what, label, value, onPick, placeholder, id, className 
     if (shown.current !== null || typed === "") return;
     if (timer.current) clearTimeout(timer.current);
     pending.current?.abort();
-    const found = (await lookUpSurely(what, typed)) ?? [];
+    const found = typeof what === "function" ? what(typed) : ((await lookUpSurely(what, typed)) ?? []);
     // Something else may have been typed or chosen while the answer was on its way.
     if (shown.current !== null) return;
-    const exact = found.find((choice) => choice.label.toLowerCase() === typed.toLowerCase() || choice.sub?.toLowerCase() === typed.toLowerCase());
+    const exact = found.find((choice) => choice.label.toLowerCase() === typed.toLowerCase() || choice.sub?.toLowerCase() === typed.toLowerCase() || choice.code?.toLowerCase() === typed.toLowerCase());
     const taken = exact ?? (found.length === 1 ? found[0] : null);
     if (taken) take(taken);
     else setUnknown(true);
@@ -138,7 +152,8 @@ export function Picker({ what, label, value, onPick, placeholder, id, className 
           if (event.target.value.trim() !== "") search(event.target.value);
         }}
         onFocus={() => {
-          if (value === null && text.trim() !== "") search(text);
+          // A list the page already has is shown at once; the server is asked only for something typed.
+          if (value === null && (text.trim() !== "" || typeof what === "function")) search(text);
         }}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" && open) {
@@ -152,7 +167,7 @@ export function Picker({ what, label, value, onPick, placeholder, id, className 
             event.preventDefault();
             if (open && choices[active]) take(choices[active]);
             else void settle();
-          } else if (event.key === "Tab" && open && choices[active] && value === null) {
+          } else if (event.key === "Tab" && open && choices[active] && value === null && text.trim() !== "") {
             take(choices[active]);
           } else if (event.key === "Escape") {
             setOpen(false);

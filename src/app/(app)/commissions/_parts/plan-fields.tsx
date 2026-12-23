@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Field } from "@/components/field";
 import { Label } from "@/components/ui/label";
+import type { Choice } from "../../sales/_parts/picker";
+import { PersonPicker } from "../../sales/_parts/person-picker";
 import { PLAN_KINDS, PLAN_KIND_LABELS, type PlanKind } from "@/modules/commissions/rules";
 
 const SELECT = "h-8 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-sm";
@@ -30,7 +32,7 @@ const fill = <T,>(rows: T[], empty: T): T[] => [...rows, ...Array.from({ length:
  * The fields of a commission plan. The kind decides which rates are asked for; the rest of the
  * plan (target, multiplier, team rate, dates) is the same for every kind.
  */
-export function PlanFields({ initial, people, categories, classes }: { initial: PlanInitial; people: { userId: string; label: string }[]; categories: { id: string; name: string }[]; classes: string[] }) {
+export function PlanFields({ initial, people, categories, classes }: { initial: PlanInitial; people: Choice[]; categories: { id: string; name: string }[]; classes: string[] }) {
   const [kind, setKind] = useState<PlanKind>(initial.kind);
   return (
     <div className="flex flex-col gap-5">
@@ -38,14 +40,8 @@ export function PlanFields({ initial, people, categories, classes }: { initial: 
         <Field label="Name of the plan" name="name" defaultValue={initial.name} required maxLength={100} autoComplete="off" />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="userId">Who it is for</Label>
-          <select id="userId" name="userId" defaultValue={initial.userId} className={SELECT}>
-            <option value="">Everyone without a plan of their own (the default plan)</option>
-            {people.map((person) => (
-              <option key={person.userId} value={person.userId}>
-                {person.label}
-              </option>
-            ))}
-          </select>
+          <PersonPicker id="userId" name="userId" label="Who it is for" people={people} defaultId={initial.userId || null} placeholder="Everyone (the default plan)" />
+          <p className="text-xs text-muted-foreground">Type a name or code. Leave it empty for the default plan: everyone without a plan of their own.</p>
         </div>
         <Field label="From" name="from" type="date" defaultValue={initial.from} required />
         <Field label="Until (empty for no end)" name="to" type="date" defaultValue={initial.to} />

@@ -4,7 +4,9 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { isUuid, withTenant } from "@/db";
 import { UserError } from "@/lib/errors";
 import { itemCategories } from "@/modules/items/schema";
-import { can, type TenantContext } from "@/modules/tenant/rules";
+import { selectSalesTeam } from "@/modules/sales-team/queries";
+import { personLabel } from "@/modules/sales-team/rules";
+import { can, type MemberRole, type TenantContext } from "@/modules/tenant/rules";
 import { classKey, isPlanKind, type PlanKind, type PlanTerms } from "./rules";
 import { commissionPlanRates, commissionPlanTiers, commissionPlans, salesHierarchy } from "./schema";
 
@@ -88,18 +90,25 @@ export function planTerms(plan: Pick<Plan, "kind" | "rate" | "target" | "multipl
   };
 }
 
-export type TeamMember = { userId: string; email: string; role: string; managerUserId: string | null };
+export type TeamMember = { userId: string; label: string; role: MemberRole | null; managerUserId: string | null; /** False for someone who is only on the employee list so far: they can be placed, but are not listed. */ listed: boolean };
 
-/** The sales team (owners, sales managers and salespeople) and who each reports to. */
+/**
+ * The sales team by code and name, and who each reports to: everyone a sale can be credited to
+ * today, and anyone else who still has a plan or a place in the hierarchy.
+ */
 export async function listTeam(ctx: TenantContext): Promise<TeamMember[]> {
   requireCommissionAccess(ctx);
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
-    const [people, links] = await Promise.all([
-      tx.execute<{ user_id: string; email: string; role: string }>(sql`select user_id, email, role from app.sales_people() order by email`),
+    const [people, links, planned] = await Promise.all([
+      selectSalesTeam(tx),
       tx.select({ userId: salesHierarchy.userId, managerUserId: salesHierarchy.managerUserId }).from(salesHierarchy).where(eq(salesHierarchy.tenantId, ctx.tenantId)),
+      tx.selectDistinct({ userId: commissionPlans.userId }).from(commissionPlans).where(eq(commissionPlans.tenantId, ctx.tenantId)),
     ]);
     const managerOf = new Map(links.map((link) => [link.userId, link.managerUserId]));
-    return people.map((person) => ({ userId: person.user_id, email: person.email, role: person.role, managerUserId: managerOf.get(person.user_id) ?? null }));
+    const placed = new Set<string | null>([...links.flatMap((link) => [link.userId, link.managerUserId]), ...planned.map((plan) => plan.userId)]);
+    return people
+      .filter((person) => person.offered || placed.has(person.id))
+      .map((person) => ({ userId: person.id, label: personLabel(person), role: person.role, managerUserId: managerOf.get(person.id) ?? null, listed: placed.has(person.id) || person.role !== null || !person.onPayroll }));
   });
 }
 

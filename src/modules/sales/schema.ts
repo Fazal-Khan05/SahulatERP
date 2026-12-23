@@ -3,7 +3,8 @@ import { bigint, boolean, check, date, foreignKey, index, integer, numeric, pgTa
 import { items, units } from "../items/schema";
 import { customers } from "../parties/schema";
 import { taxCategories } from "../tax/schema";
-import { branches, memberships, tenants } from "../tenant/schema";
+import { salesPeople } from "../sales-team/schema";
+import { branches, tenants } from "../tenant/schema";
 import { warehouses } from "../warehouses/schema";
 
 // Every sales document is a row of one table: a quotation, an order, and later a delivery note,
@@ -111,7 +112,7 @@ export const salesDocuments = pgTable(
     foreignKey({ name: "sales_documents_customer_fk", columns: [t.tenantId, t.customerId], foreignColumns: [customers.tenantId, customers.id] }),
     foreignKey({ name: "sales_documents_warehouse_fk", columns: [t.tenantId, t.warehouseId], foreignColumns: [warehouses.tenantId, warehouses.id] }),
     foreignKey({ name: "sales_documents_branch_fk", columns: [t.tenantId, t.branchId], foreignColumns: [branches.tenantId, branches.id] }),
-    foreignKey({ name: "sales_documents_salesperson_fk", columns: [t.tenantId, t.salespersonId], foreignColumns: [memberships.tenantId, memberships.userId] }),
+    foreignKey({ name: "sales_documents_salesperson_fk", columns: [t.tenantId, t.salespersonId], foreignColumns: [salesPeople.tenantId, salesPeople.id] }),
     foreignKey({ name: "sales_documents_source_fk", columns: [t.tenantId, t.sourceDocumentId], foreignColumns: [t.tenantId, t.id] }),
     index("sales_documents_tenant_source_idx")
       .on(t.tenantId, t.sourceDocumentId)
@@ -270,7 +271,7 @@ export const salesLineSalespeople = pgTable(
     unique("sales_line_salespeople_tenant_id_id_key").on(t.tenantId, t.id),
     unique("sales_line_salespeople_line_user_key").on(t.tenantId, t.lineId, t.userId),
     foreignKey({ name: "sales_line_salespeople_line_fk", columns: [t.tenantId, t.documentId, t.lineId], foreignColumns: [salesLines.tenantId, salesLines.documentId, salesLines.id] }),
-    foreignKey({ name: "sales_line_salespeople_member_fk", columns: [t.tenantId, t.userId], foreignColumns: [memberships.tenantId, memberships.userId] }),
+    foreignKey({ name: "sales_line_salespeople_member_fk", columns: [t.tenantId, t.userId], foreignColumns: [salesPeople.tenantId, salesPeople.id] }),
     index("sales_line_salespeople_tenant_user_idx").on(t.tenantId, t.userId),
     // Who sold a document's lines (Step 50: it was found by reading every share of the company).
     index("sales_line_salespeople_tenant_document_idx").on(t.tenantId, t.documentId),

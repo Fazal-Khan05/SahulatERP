@@ -33,20 +33,36 @@ CREATE UNIQUE INDEX "delivery_receipts_one_each" ON "delivery_receipts" USING bt
 --> statement-breakpoint
 
 -- ── hand-written: who sees a delivery, and who keeps its photo ──────────────────────────────────
--- The same rule as sales_documents_select (drizzle/0017_delivery_notes.sql), for one row and one
--- person, so that the object store, which does not know the app's session, can ask it too.
-CREATE FUNCTION app.sees_delivery(p_role public.member_role, p_scope uuid[], p_user uuid, p_kind text, p_branch uuid, p_created_by uuid, p_salesperson uuid) RETURNS boolean
+-- The same rule as sales_documents_select (drizzle/0017_delivery_notes.sql, as 0058_sales_people
+-- left it), for one row and one person, so that the object store, which does not know the app's
+-- session, can ask it too. p_people is everyone that person is on the sales team. A test holds the
+-- two against each other for every role (src/modules/customer-documents/customer-documents.test.ts).
+CREATE FUNCTION app.sees_delivery(p_role public.member_role, p_scope uuid[], p_user uuid, p_people uuid[], p_kind text, p_branch uuid, p_created_by uuid, p_salesperson uuid) RETURNS boolean
   LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp
   AS $$
     SELECT coalesce(
       p_kind IN ('delivery', 'invoice')
       AND (p_role IN ('owner', 'accountant', 'auditor', 'sales_manager', 'salesperson') OR (p_role = 'warehouse_manager' AND p_kind = 'delivery'))
       AND (p_scope IS NULL OR p_branch = ANY (p_scope))
-      AND (p_role <> 'salesperson' OR p_created_by = p_user OR p_salesperson IS NOT DISTINCT FROM p_user),
+      AND (p_role <> 'salesperson' OR p_created_by = p_user OR p_salesperson = ANY (p_people)),
       false)
   $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION app.sees_delivery(public.member_role, uuid[], uuid, text, uuid, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.sees_delivery(public.member_role, uuid[], uuid, uuid[], text, uuid, uuid, uuid) FROM PUBLIC;
+--> statement-breakpoint
+-- What app.my_sales_people() answers for the app's session, for a member named: their own id, and
+-- the person their login was given to when that person was already selling without one. For the
+-- object store's functions below, which know only auth.uid() and the file's company.
+CREATE FUNCTION app.member_sales_people(p_tenant uuid, p_user uuid) RETURNS uuid[]
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+  AS $$
+    SELECT array_remove(ARRAY[
+      p_user,
+      (SELECT p.same_as FROM public.sales_people p WHERE p.tenant_id = p_tenant AND p.id = p_user)
+    ], NULL)
+  $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.member_sales_people(uuid, uuid) FROM PUBLIC;
 --> statement-breakpoint
 REVOKE ALL ON public.delivery_receipts FROM anon, authenticated, service_role;
 --> statement-breakpoint
@@ -78,7 +94,7 @@ BEGIN
   -- One at a time for a delivery. The document's own row is not locked: it is not changed.
   PERFORM pg_advisory_xact_lock(hashtextextended('delivery_receipts:' || coalesce(p_document::text, ''), 0));
   SELECT d.* INTO v_document FROM public.sales_documents d WHERE d.tenant_id = v_tenant AND d.id = p_document;
-  IF NOT FOUND OR NOT app.sees_delivery(v_role, app.tenant_branch_ids(), v_user, v_document.kind::text, v_document.branch_id, v_document.created_by, v_document.salesperson_id) THEN
+  IF NOT FOUND OR NOT app.sees_delivery(v_role, app.tenant_branch_ids(), v_user, app.my_sales_people(), v_document.kind::text, v_document.branch_id, v_document.created_by, v_document.salesperson_id) THEN
     RAISE EXCEPTION 'no such delivery in this company' USING ERRCODE = 'SE495';
   END IF;
   IF v_document.status <> 'submitted' THEN
@@ -175,7 +191,7 @@ CREATE FUNCTION app.delivery_file_visible(p_tenant uuid, p_file uuid) RETURNS bo
       SELECT 1 FROM public.delivery_receipts r
       JOIN public.sales_documents d ON d.tenant_id = r.tenant_id AND d.id = r.document_id
       WHERE r.tenant_id = p_tenant AND r.file_id = p_file AND r.removed_at IS NULL
-        AND app.sees_delivery(app.tenant_role(), app.tenant_branch_ids(), app.current_user_id(), d.kind::text, d.branch_id, d.created_by, d.salesperson_id))
+        AND app.sees_delivery(app.tenant_role(), app.tenant_branch_ids(), app.current_user_id(), app.my_sales_people(), d.kind::text, d.branch_id, d.created_by, d.salesperson_id))
   $$;
 --> statement-breakpoint
 -- 0002 shows an owner and an auditor every file. One limited to some branches must not see,
@@ -269,7 +285,7 @@ CREATE FUNCTION app.storage_delivery_reader(p_name text) RETURNS boolean
       JOIN public.delivery_receipts r ON r.tenant_id = f.tenant_id AND r.file_id = f.id AND r.removed_at IS NULL
       JOIN public.sales_documents d ON d.tenant_id = r.tenant_id AND d.id = r.document_id
       WHERE f.storage_key = p_name AND m.active
-        AND app.sees_delivery(m.role, m.branch_ids, m.user_id, d.kind::text, d.branch_id, d.created_by, d.salesperson_id))
+        AND app.sees_delivery(m.role, m.branch_ids, m.user_id, app.member_sales_people(m.tenant_id, m.user_id), d.kind::text, d.branch_id, d.created_by, d.salesperson_id))
   $$;
 --> statement-breakpoint
 CREATE FUNCTION app.storage_delivery_out_of_reach(p_name text) RETURNS boolean

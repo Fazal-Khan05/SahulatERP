@@ -1,6 +1,6 @@
 # Customer ledger, signed delivery receipt and the full PDF
 
-Built 2026-12-23 (round 1). Migration 0058 (one new table, `delivery_receipts`; no stored figure is
+Built 2026-12-23 (round 1). Migration 0059 (one new table, `delivery_receipts`; no stored figure is
 touched). Error codes SE495 to SE500.
 
 ## What was built
@@ -25,9 +25,11 @@ touched). Error codes SE495 to SE500.
 3. **Who gets the ledger**: owner, accountant, auditor, sales manager and recovery officer, when
    they work in every branch. This is a change for a member limited to some branches: they still
    see the statement of their branches on screen, but can no longer print it, download it or share
-   it by WhatsApp, because it would show a part of the balance as the whole.
+   it by WhatsApp, because it would show a part of the balance as the whole. **Confirmed by Fazal,
+   for now** (passed on by the coordinating session, 2026-12-23).
 4. **Who keeps the photo**: whoever manages deliveries (owner, accountant, sales manager, a
-   salesperson for their own sales, the warehouse). The warehouse does not see a photo that is kept
+   salesperson for their own sales, the warehouse). Their own sales include those credited to them
+   before they had a login. The warehouse does not see a photo that is kept
    with an invoice, as it sees no invoices.
 5. A removed or replaced photo leaves the delivery, but its file is kept: only the owner and the
    auditor can still open it, under Settings > Files.

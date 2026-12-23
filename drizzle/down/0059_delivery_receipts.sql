@@ -1,4 +1,4 @@
--- Reverses drizzle/0058_delivery_receipts.sql. Never run automatically. Run it by hand, as postgres,
+-- Reverses drizzle/0059_delivery_receipts.sql. Never run automatically. Run it by hand, as postgres,
 -- only after showing it to the founder and getting a yes. It DELETES the record of which photo is
 -- the signed receipt of which delivery (the files themselves stay, as files of the company the
 -- owner and the auditor see, in every branch), and nobody else can open them any more.
@@ -23,7 +23,8 @@ DROP FUNCTION app.remove_delivery_receipt(uuid, uuid);
 DROP FUNCTION app.attach_delivery_receipt(uuid, uuid);
 DROP FUNCTION app.delivery_to_receipt(uuid);
 DROP TABLE public.delivery_receipts;
-DROP FUNCTION app.sees_delivery(public.member_role, uuid[], uuid, text, uuid, uuid, uuid);
--- The row drizzle-kit wrote for 0058_delivery_receipts (its "when" in drizzle/meta/_journal.json).
-DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1798037457027;
+DROP FUNCTION app.member_sales_people(uuid, uuid);
+DROP FUNCTION app.sees_delivery(public.member_role, uuid[], uuid, uuid[], text, uuid, uuid, uuid);
+-- The row drizzle-kit wrote for 0059_delivery_receipts (its "when" in drizzle/meta/_journal.json).
+DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1798041773788;
 COMMIT;

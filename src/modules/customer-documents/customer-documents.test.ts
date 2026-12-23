@@ -14,12 +14,13 @@ import { addUnit, createItem } from "@/modules/items/commands";
 import { seedAccounts } from "@/modules/ledger/commands";
 import { openFiscalYear } from "@/modules/numbering/commands";
 import { createParty } from "@/modules/parties/commands";
+import { saveEmployee } from "@/modules/payroll/commands";
 import { postReceipt, saveReceiptDraft } from "@/modules/receipts/commands";
 import { getCustomerStatement, getLedgerPeriods } from "@/modules/recovery/queries";
 import { getPrintableDocument } from "@/modules/sales-print/queries";
 import { postDelivery, postInvoice, saveDeliveryDraft, saveInvoiceDraft, saveSalesDraft, startDelivery, startInvoice, submitSalesDocument } from "@/modules/sales/commands";
 import { getSalesDocument } from "@/modules/sales/queries";
-import type { TenantContext } from "@/modules/tenant/rules";
+import { MEMBER_ROLES, type TenantContext } from "@/modules/tenant/rules";
 import { adminSql, deleteTenants, hasAdminDb, type AdminSql } from "../../../tests/support/admin-db";
 import { fullPdfFile, type DocumentsSession } from "./queries";
 import { readFullPdfChoice } from "./rules";
@@ -51,6 +52,7 @@ const as = Object.fromEntries(roles.map((role) => [role, ctx(userIds[role], tena
 const seller2 = ctx(otherSeller, tenantA, "salesperson");
 const north = ctx(northAuditor, tenantA, "auditor", [northBranch]);
 const main = ctx(mainManager, tenantA, "sales_manager", [mainBranch]);
+const late = ctx(randomUUID(), tenantA, "salesperson");
 const other = ctx(ownerB, tenantB, "owner");
 
 const PNG = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"));
@@ -67,6 +69,16 @@ const store: ObjectStore = {
   },
   signedDownloadUrl: async (key) => `memory://${key}`,
 };
+
+/** What the object store's policies answer for a stored file, asked with the signed-in user alone, as Supabase Storage asks. */
+const fetchesObject = async (who: DocumentsSession, key: string) =>
+  admin.begin(async (tx) => {
+    await tx`select set_config('request.jwt.claim.sub', ${who.userId}, true)`;
+    const [row] = await tx<{ ok: boolean }[]>`
+      select (app.storage_role(split_part(${key}, '/', 1)) in ('owner', 'auditor') or app.storage_receipt_reader(${key}) or app.storage_delivery_reader(${key}))
+        and not app.storage_receipt_out_of_reach(${key}) and not app.storage_delivery_out_of_reach(${key}) as ok`;
+    return row.ok === true;
+  });
 
 let admin: AdminSql;
 let khan: string;
@@ -133,7 +145,7 @@ describe.skipIf(!hasDb)("documents for a customer", () => {
     await admin`insert into public.branches (id, tenant_id, name, created_by) values (${mainBranch}, ${tenantA}, 'Main', ${userIds.owner}), (${northBranch}, ${tenantA}, 'North', ${userIds.owner})`;
     await admin`insert into public.warehouses (id, tenant_id, branch_id, name, created_by) values (${mainStore}, ${tenantA}, ${mainBranch}, 'Main store', ${userIds.owner})`;
     const member = (who: DocumentsSession) => ({ tenant_id: who.tenantId, user_id: who.userId, email: who.email, role: who.role, branch_ids: who.branchIds, created_by: userIds.owner });
-    await admin`insert into public.memberships ${admin([...Object.values(as), seller2, north, main, other].map(member))}`;
+    await admin`insert into public.memberships ${admin([...Object.values(as), seller2, north, main, late, other].map(member))}`;
     await admin`insert into public.company_setup (tenant_id, sales_tax_registered, accounts_template, completed_by) values (${tenantA}, false, 'trading', ${userIds.owner})`;
     await setBaseCurrency(as.owner, { code: "PKR", name: "Pakistani Rupee" });
     await seedAccounts(as.owner, "trading");
@@ -316,15 +328,7 @@ describe.skipIf(!hasDb)("documents for a customer", () => {
     const { storageKey } = (await getReceiptPhoto(as.owner, id))!;
     const sees = async (who: DocumentsSession) => (await getReceiptPhoto(who, id)) !== null;
     const filed = async (who: DocumentsSession) => (await withTenant(who.userId, who.tenantId, (tx) => tx.execute(sql`select 1 from public.files where storage_key = ${storageKey}`))).length === 1;
-    // The object store asks with the signed-in user alone, as Supabase Storage does.
-    const fetches = async (who: DocumentsSession, key = storageKey) =>
-      admin.begin(async (tx) => {
-        await tx`select set_config('request.jwt.claim.sub', ${who.userId}, true)`;
-        const [row] = await tx<{ ok: boolean }[]>`
-          select (app.storage_role(split_part(${key}, '/', 1)) in ('owner', 'auditor') or app.storage_receipt_reader(${key}) or app.storage_delivery_reader(${key}))
-            and not app.storage_receipt_out_of_reach(${key}) and not app.storage_delivery_out_of_reach(${key}) as ok`;
-        return row.ok === true;
-      });
+    const fetches = (who: DocumentsSession, key = storageKey) => fetchesObject(who, key);
     for (const who of [as.owner, as.accountant, as.auditor, as.sales_manager, as.salesperson, as.warehouse_manager, main]) expect([await sees(who), await filed(who), await fetches(who)], `${who.role} ${who.branchIds}`).toEqual([true, true, true]);
     for (const who of [as.recovery_officer, seller2, north, other]) expect([await sees(who), await filed(who), await fetches(who)], `${who.role} ${who.branchIds}`).toEqual([false, false, false]);
     // The warehouse, which sees no invoices, does not see a photo kept with one.
@@ -363,5 +367,72 @@ describe.skipIf(!hasDb)("documents for a customer", () => {
     const [used] = await admin<{ file_id: string }[]>`select file_id from public.expense_receipts where tenant_id = ${tenantA}`;
     expect(await codeOf(as.owner, sql`select app.attach_delivery_receipt(${note}, ${used.file_id})`)).toBe("SE498");
     expect(await codeOf(as.owner, sql`select app.attach_delivery_receipt(${note}, ${randomUUID()})`)).toBe("SE498");
+  });
+
+  it("follows someone who sold before they had a login: once they sign in, the photo of that delivery is theirs to see, add and replace", async () => {
+    const person = { code: "E-012", name: "Nadeem Akhtar", province: "punjab", payBasis: "monthly", joinedOn: "2026-07-01", leftOn: "", userId: "", branchId: "" };
+    const { id: employeeId } = await saveEmployee(as.owner, null, person);
+    const [{ id: nadeem }] = await admin<{ id: string }[]>`select id from public.sales_people where tenant_id = ${tenantA} and employee_id = ${employeeId}`;
+    expect(nadeem).not.toBe(late.userId);
+    // The owner writes the sale and credits him; the warehouse delivers it and photographs the paper.
+    const { id: sold } = await saveSalesDraft(as.owner, null, { kind: "order", date: "2026-10-23", customerId: khan, warehouseId: mainStore, lines: [{ itemId: helmet, quantity: "2", unitId: "", unitPrice: "", discountPercent: "", description: "" }], shares: [{ userId: nadeem, percent: "100" }] });
+    await submitSalesDocument(as.owner, sold);
+    const { id: his } = await startDelivery(as.warehouse_manager, sold);
+    const draft = (await getSalesDocument(as.warehouse_manager, his))!;
+    await saveDeliveryDraft(as.warehouse_manager, his, { date: "2026-10-23", lines: draft.lines.map((l) => ({ sourceLineId: l.sourceLineId, quantity: l.quantity.toFixed() })) });
+    await postDelivery(as.warehouse_manager, his);
+    const { id: first } = await keepDeliveryReceipt(as.warehouse_manager, store, his, photo());
+    const { storageKey } = (await getReceiptPhoto(as.owner, first))!;
+    const sees = async (who: DocumentsSession, receipt = first, key = storageKey) => [(await getSalesDocument(who, his)) !== null, (await getReceiptPhoto(who, receipt)) !== null, await fetchesObject(who, key)];
+
+    // Before the login is his, it sees nothing of the sale.
+    expect(await sees(late)).toEqual([false, false, false]);
+    await saveEmployee(as.owner, employeeId, { ...person, userId: late.userId });
+    expect(await sees(late)).toEqual([true, true, true]);
+    // He replaces it, removes it and adds one again.
+    const { id: second } = await keepDeliveryReceipt(late, store, his, photo("mine.png"));
+    expect((await receiptOf(late, his))!.receipt!.id).toBe(second);
+    await removeDeliveryReceipt(late, his, second);
+    const { id: third } = await keepDeliveryReceipt(late, store, his, photo("again.png"));
+    const theirs = (await getReceiptPhoto(late, third))!.storageKey;
+    expect(await sees(late, third, theirs)).toEqual([true, true, true]);
+    // Another salesperson has none of it.
+    for (const who of [as.salesperson, seller2]) {
+      expect(await sees(who, third, theirs)).toEqual([false, false, false]);
+      await expect(keepDeliveryReceipt(who, store, his, photo())).rejects.toThrow("not in this company");
+      expect(await codeOf(who, sql`select app.remove_delivery_receipt(${his}, ${third})`)).toBe("SE495");
+    }
+  });
+
+  it("sees a delivery exactly where sales_documents_select shows its document, for every role", async () => {
+    // Everyone there is, a member for each role left over, and one salesperson and one storekeeper limited to a branch.
+    const limited = [ctx(randomUUID(), tenantA, "salesperson", [northBranch]), ctx(randomUUID(), tenantA, "warehouse_manager", [northBranch]), ctx(randomUUID(), tenantA, "warehouse_manager", [mainBranch])];
+    const rest = MEMBER_ROLES.filter((role) => !(roles as readonly string[]).includes(role)).map((role) => ctx(randomUUID(), tenantA, role));
+    await admin`insert into public.memberships ${admin([...limited, ...rest].map((who) => ({ tenant_id: tenantA, user_id: who.userId, email: who.email, role: who.role, branch_ids: who.branchIds, created_by: userIds.owner })))}`;
+    const everyone = [...Object.values(as), seller2, north, main, late, ...limited, ...rest];
+    expect(new Set(everyone.map((who) => who.role))).toEqual(new Set(MEMBER_ROLES));
+    // The sale of the login's own earlier self is among them.
+    expect((await admin`select 1 from public.sales_people where tenant_id = ${tenantA} and id = ${late.userId} and same_as is not null`).length).toBe(1);
+    const counts: Record<string, number> = {};
+    for (const who of everyone) {
+      const name = `${who.role} ${who.branchIds ?? "every branch"} ${who.userId}`;
+      const { shown, people } = await withTenant(who.userId, tenantA, async (tx) => ({
+        shown: (await tx.execute<{ id: string }>(sql`select id from public.sales_documents where kind in ('delivery', 'invoice') order by id`)).map((r) => r.id),
+        people: (await tx.execute<{ people: string[] }>(sql`select app.my_sales_people() as people`))[0].people,
+      }));
+      const asked = await admin<{ id: string }[]>`
+        select d.id from public.sales_documents d join public.memberships m on m.tenant_id = d.tenant_id and m.user_id = ${who.userId}
+        where d.tenant_id = ${tenantA} and app.sees_delivery(m.role, m.branch_ids, m.user_id, app.member_sales_people(m.tenant_id, m.user_id), d.kind::text, d.branch_id, d.created_by, d.salesperson_id) order by d.id`;
+      expect(asked.map((r) => r.id), name).toEqual(shown);
+      // Who the object store takes them to be is who the app does.
+      expect((await admin<{ people: string[] }[]>`select app.member_sales_people(${tenantA}, ${who.userId}) as people`)[0].people, name).toEqual(people);
+      counts[who.userId] = shown.length;
+    }
+    // Not by everyone seeing everything, or nothing.
+    expect(counts[late.userId]).toBe(1);
+    expect(counts[userIds.salesperson]).toBeGreaterThan(1);
+    expect(counts[userIds.owner]).toBeGreaterThan(counts[userIds.salesperson]);
+    expect(counts[userIds.warehouse_manager]).toBeLessThan(counts[userIds.owner]);
+    expect([counts[otherSeller], counts[northAuditor]]).toEqual([0, 0]);
   });
 });

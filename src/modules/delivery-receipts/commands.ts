@@ -11,7 +11,7 @@ import { checkPhoto } from "./rules";
 
 // The commands behind the signed receipt of a delivery. A photo is a stored file
 // (src/modules/files) tied to its delivery by app.attach_delivery_receipt, which also writes the
-// audit row (drizzle/0058_delivery_receipts.sql).
+// audit row (drizzle/0059_delivery_receipts.sql).
 
 const NOT_YOURS = "Your role does not manage deliveries.";
 const NOT_FOUND = "That delivery is not in this company.";

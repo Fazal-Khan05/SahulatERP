@@ -8,7 +8,7 @@ import { tenants } from "../tenant/schema";
  * The photo of a delivery receipt the customer signed: which stored file (src/modules/files) shows
  * it, and for which delivery. That is the delivery note, or the invoice where the goods left on
  * the invoice itself. A delivery has one at a time; one replaced or removed keeps its row, marked
- * so. Written only by the functions of drizzle/0058_delivery_receipts.sql.
+ * so. Written only by the functions of drizzle/0059_delivery_receipts.sql.
  */
 export const deliveryReceipts = pgTable(
   "delivery_receipts",

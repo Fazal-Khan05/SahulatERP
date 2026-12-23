@@ -22,7 +22,7 @@ export function Refused({ title, reason }: { title: string; reason: string }) {
   );
 }
 
-type Section = "/recovery/overdue" | "/recovery/follow-ups" | "/recovery/statements" | "/recovery/ageing" | "/recovery/refunds" | "/recovery/write-offs";
+type Section = "/recovery/overdue" | "/recovery/balance" | "/recovery/follow-ups" | "/recovery/statements" | "/recovery/ageing" | "/recovery/refunds" | "/recovery/write-offs";
 
 /** The recovery screens, and the receipts screens for those who read them, as a row of links. */
 export function Sections({ session, current }: { session: TenantSession; current: Section | null }) {
@@ -31,6 +31,7 @@ export function Sections({ session, current }: { session: TenantSession; current
     ["/recovery/follow-ups", "Follow-ups and promises"],
     ["/recovery/statements", "Customer statements"],
     ["/recovery/ageing", "Aged receivables"],
+    ["/recovery/balance", "Balance summary"],
   ];
   if (can(session.role, "receipt.read")) links.push(["/receipts", "Receipts"], ["/receipts/cheques", "Cheques"]);
   // Batch D: refunds and bad debts belong to the whole company.

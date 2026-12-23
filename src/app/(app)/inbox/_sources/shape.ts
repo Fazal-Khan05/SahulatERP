@@ -1,6 +1,6 @@
 import type { TenantSession } from "@/lib/auth/session";
 
-// "Needs attention" is one list, filled from three files: one for each track being built in
+// "Approvals" is one list, filled from three files: one for each track being built in
 // parallel (docs/PARALLEL.md). A track puts work into the list by returning it from its own
 // file here; nobody edits the page or another track's file.
 

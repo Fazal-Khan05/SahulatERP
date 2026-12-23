@@ -433,7 +433,7 @@ export function annexH1Table(data: TaxReturn): ReportTable {
   return tableOf(ANNEXES["annex-h1"].title, data.period, ANNEX_H1_COLUMNS, groupH1(data.h1), data, [
     ...(noHs > 0 ? [`Items with no HS code (${noHs}) are listed together on a row without one.`] : []),
     "Every value is what the stock is carried at (cost), as S.R.O. 55(I)/2025 asks. Supplied is net of what customers sent back; purchased is net of what went back to suppliers.",
-    "Other is stock counts, adjustments and opening stock entered in the month. Opening and what came in, less what was supplied, plus other, is closing.",
+    "Other is inventory counts, adjustments and opening stock entered in the month. Opening and what came in, less what was supplied, plus other, is closing.",
     "A month in which more came back than went out shows a negative supplied or purchased figure.",
     LAYOUT_NOTE,
   ]);

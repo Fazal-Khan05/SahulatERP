@@ -145,8 +145,8 @@ async function TopBar() {
         ) : null}
         <Link
           href="/inbox"
-          aria-label="Needs attention"
-          title="Needs attention"
+          aria-label="Approvals"
+          title="Approvals"
           className="grid size-11 flex-none place-items-center rounded-xl border border-[#e5e7f0] bg-card text-slate-700 shadow-xs transition-colors hover:border-[#c7d2fe] hover:text-ink"
         >
           <Bell aria-hidden="true" className="size-[19px]" />

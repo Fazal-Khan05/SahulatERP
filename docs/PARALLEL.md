@@ -66,7 +66,7 @@ If your next step is waiting, do the next one in your track that is not, and com
 | Modules (`src/modules/…`) | `sales`, and new ones for receipts, recovery and FBR | `inventory`, and new ones for purchases and imports | new ones for bank and cash, commissions and payroll |
 | Screens (`src/app/(app)/…`) | `sales`, and new folders of its own | new folders of its own | new folders of its own |
 | Shared lists | `src/tracks/selling.ts` | `src/tracks/stock.ts` | `src/tracks/money.ts` |
-| Needs attention | `inbox/_sources/selling.ts` | `inbox/_sources/stock.ts` | `inbox/_sources/money.ts` |
+| Approvals | `inbox/_sources/selling.ts` | `inbox/_sources/stock.ts` | `inbox/_sources/money.ts` |
 | Database tables | `sales_*`, and new ones of its own | `stock_*`, and new ones of its own | new ones of its own |
 | Database error codes | `SE100` to `SE199` | `SE200` to `SE299` | `SE300` to `SE399` |
 | Git branch | `track-a` | `track-b` | `track-c` |
@@ -89,7 +89,7 @@ reads from the three track files, and a track adds to its own file only.
 | A permission (`can(role, "receipt.manage")`) | add it to `permissions` | policies on your own tables |
 | A menu entry to lead somewhere | set its address in `links` (the entry is already in the menu, greyed out) | |
 | A report on the Reports page | add it to `reports` | |
-| Something in "Needs attention" | return it from `waiting` in your `inbox/_sources` file | |
+| Something in "Approvals" | return it from `waiting` in your `inbox/_sources` file | |
 | A journal for a new kind of document | | `app.journal_backed_<source type>(journal)`, and `app.reversal_backed_<source type>(reversal, original)` if it can be reversed |
 | A locked account that the standard chart lacks | add it to `controls` | `app.chart_extra_<name>()`, and an `INSERT` that gives the account to companies that already have a chart |
 | A new kind of numbered document | add its two letters to `documents` | `app.document_type_<two letters>()` |

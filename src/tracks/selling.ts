@@ -90,7 +90,9 @@ export const reports: readonly ReportSection[] = [
     title: "Receivables",
     reports: [
       { label: "Aged receivables", href: "/recovery/ageing", about: "What each customer owes, by days past the due date.", permission: "recovery.read", module: "collections" },
+      { label: "Balance summary", href: "/recovery/balance", about: "Who owes you money, how the total changed by day or month, and what is due when.", permission: "recovery.read", module: "collections" },
       { label: "Customer statements", href: "/recovery/statements", about: "A customer's invoices and payments over a period, with the balance after each.", permission: "recovery.read", module: "collections" },
+      { label: "Payments received", href: "/receipts/received", about: "What customers paid by day, month or year, and by customer, with cheques not yet cleared on their own.", permission: "receipt.read", module: "collections" },
     ],
   },
   {
@@ -98,6 +100,7 @@ export const reports: readonly ReportSection[] = [
     reports: [
       { label: "Sales by customer", href: "/sales-reports/sales-by-customer", about: "What each customer bought in a period, invoices less credit notes, largest first.", permission: "sales_report.read", module: "sales" },
       { label: "Sales by item", href: "/sales-reports/sales-by-item", about: "What was sold of each item in a period, with the quantity.", permission: "sales_report.read", module: "sales" },
+      { label: "Product summary", href: "/sales-reports/product-summary", about: "How much of a product is sold each day, month and year, and who bought it: at the counter or as a bulk order.", permission: "sales_report.read", module: "sales" },
       { label: "Sales by salesperson", href: "/sales-reports/sales-by-salesperson", about: "What each salesperson sold in a period; a shared line counts each person's share.", permission: "sales_report.read", module: "sales" },
       { label: "Sales by city", href: "/sales-reports/sales-by-city", about: "What was sold to the customers of each city in a period.", permission: "sales_report.read", module: "sales" },
       { label: "Sales by month", href: "/sales-reports/sales-by-month", about: "What was sold in each month of a period.", permission: "sales_report.read", module: "sales" },

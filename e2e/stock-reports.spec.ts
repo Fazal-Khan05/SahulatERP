@@ -52,33 +52,33 @@ test("an owner values the stock, and it agrees with the books", async ({ page })
 
   // The Reports page lists the stock reports; the valuation agrees with the stock account.
   await page.goto("/reports");
-  const listed = page.getByRole("list", { name: "Stock" });
-  await expect(listed.getByRole("link")).toHaveText(["Stock on hand", "Stock valuation", "Stock movement", "Stock ageing", "Low stock", "Item profit"]);
-  await listed.getByRole("link", { name: "Stock valuation" }).click();
-  await expect(page.getByRole("heading", { name: "Stock valuation" })).toBeVisible();
-  await expect(row(page, "Stock valuation", "HL-1")).toContainText("6,000.00");
-  await expect(row(page, "Stock valuation", "CH-2")).toContainText("5,400.00");
-  await expect(row(page, "Stock valuation", "Total")).toContainText("11,400.00");
-  await expect(row(page, "Stock valuation", "Stock account in the books")).toContainText("11,400.00");
-  await expect(row(page, "Stock valuation", "Difference")).toContainText("0.00");
+  const listed = page.getByRole("list", { name: "Inventory" });
+  await expect(listed.getByRole("link")).toHaveText(["Stock on hand", "Inventory valuation", "Inventory movement", "Inventory ageing", "Low stock", "Item profit"]);
+  await listed.getByRole("link", { name: "Inventory valuation" }).click();
+  await expect(page.getByRole("heading", { name: "Inventory valuation" })).toBeVisible();
+  await expect(row(page, "Inventory valuation", "HL-1")).toContainText("6,000.00");
+  await expect(row(page, "Inventory valuation", "CH-2")).toContainText("5,400.00");
+  await expect(row(page, "Inventory valuation", "Total")).toContainText("11,400.00");
+  await expect(row(page, "Inventory valuation", "Stock account in the books")).toContainText("11,400.00");
+  await expect(row(page, "Inventory valuation", "Difference")).toContainText("0.00");
   await expect(shown(page.getByTestId("report-note"))).toHaveCount(0);
 
   // The same figures in a file, and on the letterhead.
   const file = await page.request.get(`/stock-reports/export?report=valuation&format=csv&to=${await page.getByLabel("As at the end of").inputValue()}`);
   expect(file.status()).toBe(200);
   const csv = await file.text();
-  expect(csv).toContain("Stock valuation");
+  expect(csv).toContain("Inventory valuation");
   expect(csv).toContain("11400.00");
   await page.getByRole("link", { name: "Print" }).click();
   await expect(page.getByTestId("print-header")).toContainText("E2E Stock Reports");
-  await expect(page.getByRole("heading", { name: "Stock valuation" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inventory valuation" })).toBeVisible();
 
   // Every move of one item in a period.
   await page.goto("/stock-reports/movement");
   await page.getByLabel("Item").selectOption({ label: "HL-1 Helmet" });
   await page.getByRole("button", { name: "Show" }).click();
-  await expect(page.getByRole("heading", { name: "Stock movement" })).toBeVisible();
-  await expect(table(page, "Stock movement: HL-1 Helmet").locator("tbody tr").filter({ hasText: "SA-2627-00001" })).toContainText("6,000.00");
+  await expect(page.getByRole("heading", { name: "Inventory movement" })).toBeVisible();
+  await expect(table(page, "Inventory movement: HL-1 Helmet").locator("tbody tr").filter({ hasText: "SA-2627-00001" })).toContainText("6,000.00");
 
   // Low stock: 10 helmets against a reorder level of 20; chains are well above theirs.
   await page.goto("/stock-reports/low-stock");

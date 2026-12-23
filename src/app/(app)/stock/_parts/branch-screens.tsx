@@ -44,7 +44,7 @@ function Back() {
   return (
     <p className="mb-2 text-sm">
       <Link href="/stock/transfers" className="text-muted-foreground underline-offset-4 hover:underline">
-        Stock transfers
+        Inventory transfers
       </Link>
     </p>
   );
@@ -148,7 +148,7 @@ export async function NewBranchTransferScreen() {
 export async function BranchTransferScreen({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireTenant();
   if (!can(session.role, "stock_transfer.read") || !session.modules.inventory) {
-    return <Refused title="Stock transfer">Your role does not include stock transfers.</Refused>;
+    return <Refused title="Inventory transfer">Your role does not include inventory transfers.</Refused>;
   }
   const { id } = await params;
   const transfer = await getBranchTransfer(session, id);
@@ -214,7 +214,7 @@ export async function BranchTransferScreen({ params }: { params: Promise<{ id: s
         {transfer.receivable ? (
           <Card title="Receive these goods" className="max-w-xl">
             <p className="mb-3 text-sm text-muted-foreground">
-              Everything on the list arrives in {transfer.to}, worth what it left at. If something is short or broken, receive it all and then take the loss out with a stock adjustment, which says why.
+              Everything on the list arrives in {transfer.to}, worth what it left at. If something is short or broken, receive it all and then take the loss out with an inventory adjustment, which says why.
             </p>
             <ActionForm action={receiveBranchTransferAction.bind(null, transfer.id)} submitLabel="Receive">
               <Field label="Day the goods arrived" name="date" type="date" defaultValue={todayIso(new Date())} required className="w-44" />

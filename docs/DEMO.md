@@ -59,9 +59,9 @@ dates are squeezed up to yesterday and the figures can differ, so check them bef
 
 ## The walk (about ten minutes)
 
-1. **Needs attention** (1 minute). Start where the owner starts each morning: what is waiting.
+1. **Approvals** (1 minute). Start where the owner starts each morning: what is waiting.
    Three things are: an order over its customer's credit limit to approve, a cheque to deposit,
-   and a stock count to post.
+   and an inventory count to post.
    Say: "One list of what needs you today, instead of checking five registers."
 
 2. **Sales → an invoice** (1½ minutes). Open *Sales*, then *Sales invoices*, and open
@@ -84,8 +84,8 @@ dates are squeezed up to yesterday and the figures can differ, so check them bef
    Say: "Your recovery officer works from this list; the overdue list and the ageing always
    agree, because they come from the same place."
 
-4. **Stock** (1 minute). Open *Reports*:
-   - **Stock valuation**: the stock is worth exactly what the stock account in the books says;
+4. **Inventory** (1 minute). Open *Reports*:
+   - **Inventory valuation**: the stock is worth exactly what the stock account in the books says;
    - **Item profit**: what each part sold for, what it cost, and the margin, returns taken off.
    Say: "The stock report and the books cannot drift apart; there is one source for both."
 
@@ -120,7 +120,7 @@ dates are squeezed up to yesterday and the figures can differ, so check them bef
       her sign-in, so what is approved for her is paid with her salary (*Payroll*, *Payroll
       runs*, PR-2627-00001 shows 928.00 of it).
 
-6. **Close** (1 minute). Back to *Needs attention*. Ask what they spend most time on each
+6. **Close** (1 minute). Back to *Approvals*. Ask what they spend most time on each
    month; most will say commission and chasing payments, which is where to go deeper.
 
 ## Every feature, and where to see it
@@ -134,7 +134,7 @@ are the owner's unless another sign-in is named.
 | Sign in as | Click | On the screen |
 | --- | --- | --- |
 | Owner | Home | The business this month: cash and bank 27,45,256.00, sales 10,55,792.00, profit 96,070.83, customers owe 16,23,150.00, owed to suppliers 5,78,222.00 |
-| Owner | Needs attention | Three things waiting: an order over its credit limit to approve, a cheque to deposit, a stock count to post |
+| Owner | Approvals | Three things waiting: an order over its credit limit to approve, a cheque to deposit, an inventory count to post |
 
 ### Selling
 
@@ -142,7 +142,7 @@ are the owner's unless another sign-in is named.
 | --- | --- | --- |
 | Owner | Sales, Quotations | Two quotations waiting for the customer and one the customer turned down (Cancelled) |
 | Owner | Sales, Sales orders | Twenty-eight orders, SO-2627-00001 to 00028, and one waiting for approval; SO-2627-00025 is the one that was short of stock |
-| Owner | Needs attention, the sales order for Orangi Auto Corner | An order over the customer's credit limit, written by Ali, waiting for the owner: approve it with a reason, or send it back |
+| Owner | Approvals, the sales order for Orangi Auto Corner | An order over the customer's credit limit, written by Ali, waiting for the owner: approve it with a reason, or send it back |
 | Owner | Sales, Delivery notes | Delivery notes DN-2627-00001 to 00014, and one draft that is short of stock |
 | Owner | Sales, Sales invoices | Twenty-four invoices, SI-2627-00001 to 00024 |
 | Owner | Sales, Sales invoices, SI-2627-00004 | An invoice split 60/40 between Ali and Sana: its lines, In the books, Commission on this invoice, Print and Download PDF |
@@ -199,20 +199,20 @@ are the owner's unless another sign-in is named.
 | Owner | Purchases and imports, Shipments | SH-2627-00001 from Guangzhou, closed, with what is in transit |
 | Owner | Purchases and imports, Shipments, SH-2627-00001 | The shipment from Guangzhou, closed: how far it came, its goods, and the freight, duty and handling added to what they cost, the deposit and the agent's fee kept apart |
 
-### Stock
+### Inventory
 
 | Sign in as | Click | On the screen |
 | --- | --- | --- |
-| Owner | Stock | What each warehouse holds of each item: Karachi, Lahore and the shop counter |
-| Owner | Stock, Transfers | ST-2627-00001: five items moved from the Karachi warehouse to the shop counter |
-| Owner | Stock, Adjustments and opening stock | The opening stock of both warehouses and SA-2627-00003, two tail lights written off as damaged |
-| Owner | Stock, Stock counts | SC-2627-00001, Lahore's count, posted; the shop counter's count, finished and waiting to be posted |
-| Owner | Needs attention, the stock count of Karachi shop counter | The count sheet: five items counted, one handle grip pair short; Post or send back |
+| Owner | Inventory | What each warehouse holds of each item: Karachi, Lahore and the shop counter |
+| Owner | Inventory, Transfers | ST-2627-00001: five items moved from the Karachi warehouse to the shop counter |
+| Owner | Inventory, Adjustments and opening stock | The opening stock of both warehouses and SA-2627-00003, two tail lights written off as damaged |
+| Owner | Inventory, Inventory counts | SC-2627-00001, Lahore's count, posted; the shop counter's count, finished and waiting to be posted |
+| Owner | Approvals, the inventory count of Karachi shop counter | The count sheet: five items counted, one handle grip pair short; Post or send back |
 | Owner | Items | Thirty parts in five categories with their prices and reorder levels |
 | Owner | Reports, Low stock | The LED headlight and the carburettor are below their reorder levels |
-| Owner | Reports, Stock valuation | Stock worth 43,53,814.80, the same as the stock account in the books |
-| Owner | Reports, Stock movement | What came in and went out of each item over the period |
-| Owner | Reports, Stock ageing | How long each item has been held |
+| Owner | Reports, Inventory valuation | Stock worth 43,53,814.80, the same as the stock account in the books |
+| Owner | Reports, Inventory movement | What came in and went out of each item over the period |
+| Owner | Reports, Inventory ageing | How long each item has been held |
 | Owner | Reports, Item profit | What each part sold for, what it cost, and the margin, returns taken off |
 
 ### Cash and bank
@@ -292,7 +292,7 @@ are the owner's unless another sign-in is named.
 | Payroll administrator | (typing /sales in the address bar) | Nothing of sales: the screen says her role does not include sales documents |
 | Warehouse manager | Receive goods | The orders with goods still to arrive, by quantity: no cost is shown to the warehouse |
 | Warehouse manager | Deliveries, the draft for Rehman Autos | The same short delivery as the warehouse sees it: quantities only, and who can buy the missing goods |
-| Warehouse manager | Stock count | The counts, and Start a count |
+| Warehouse manager | Inventory count | The counts, and Start a count |
 | Recovery officer | Cheques | The cheques in hand, cleared and bounced |
 | Recovery officer | Overdue customers | Who to chase, most overdue first |
 | Auditor | Daily expenses | The auditor reads the lists and totals; there is no form to add anything |
@@ -310,7 +310,7 @@ are the owner's unless another sign-in is named.
 - **A receipt kept with an expense, and Settings, Files.** A file is stored by the person
   signed in, so the seed cannot keep one. Add one live: *Daily expenses*, any expense, *Add a
   receipt*; it then shows there and under *Settings*, *Files*.
-- **A transfer from Karachi to Lahore.** Built since the demo was seeded (batch E): *Stock*,
+- **A transfer from Karachi to Lahore.** Built since the demo was seeded (batch E): *Inventory*,
   *Transfers*, *Send to another branch*, then Lahore's warehouse receives it. The seed's own
   transfer is still from the Karachi warehouse to the Karachi shop counter.
 - **Money given back to a customer or a supplier, and a debt written off.** Not built.

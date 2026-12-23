@@ -39,7 +39,7 @@ import {
 // modules/tenant/rules.ts); an entry not listed here gets a plain dot.
 const ICONS: Record<string, LucideIcon> = {
   Home: House,
-  "Needs attention": Inbox,
+  Approvals: Inbox,
   Sales: ReceiptText,
   "Sales invoices": ReceiptText,
   Orders: ReceiptText,
@@ -51,7 +51,7 @@ const ICONS: Record<string, LucideIcon> = {
   "Purchases and imports": ShoppingCart,
   "Bills and payments": ShoppingCart,
   Suppliers: Contact,
-  Stock: Boxes,
+  Inventory: Boxes,
   Items: Package,
   "Daily expenses": Wallet,
   "Cash and bank": Landmark,
@@ -76,7 +76,7 @@ const ICONS: Record<string, LucideIcon> = {
   "Receive goods": PackageCheck,
   Deliveries: Truck,
   Transfers: ArrowLeftRight,
-  "Stock count": ClipboardCheck,
+  "Inventory count": ClipboardCheck,
   Employees: Users,
   "Payroll runs": IdCard,
   Payslips: ScrollText,

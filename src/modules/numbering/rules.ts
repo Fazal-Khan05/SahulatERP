@@ -25,8 +25,8 @@ export const CORE_DOCUMENT_TYPES = {
   RC: "Receipt",
   PV: "Payment",
   JV: "Journal",
-  ST: "Stock transfer",
-  SA: "Stock adjustment",
+  ST: "Inventory transfer",
+  SA: "Inventory adjustment",
   EX: "Expense",
 } as const;
 

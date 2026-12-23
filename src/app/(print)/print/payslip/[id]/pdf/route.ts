@@ -3,7 +3,7 @@ import { UserError, logFailure } from "@/lib/errors";
 import { renderPayslipPdf } from "@/modules/payroll-runs/pdf";
 import { getPayslip, payslipFileName } from "@/modules/payroll-runs/queries";
 import { can } from "@/modules/tenant/rules";
-import { getLogo } from "@/modules/tenant/queries";
+import { getPdfLetterhead } from "@/modules/letterhead/queries";
 
 const notFound = () =>
   new Response("Not found", {
@@ -19,9 +19,9 @@ export async function GET(_: Request, { params }: RouteContext<"/print/payslip/[
   const session = user ? await getTenantSession() : null;
   if (!session || !session.modules.payroll || !can(session.role, "payroll.read")) return notFound();
   try {
-    const [found, logo] = await Promise.all([getPayslip(session, id), getLogo(session.userId, session.tenantId)]);
+    const [found, { letterhead, pictures }] = await Promise.all([getPayslip(session, id), getPdfLetterhead(session)]);
     if (!found) return notFound();
-    const bytes = await renderPayslipPdf({ ...found, companyName: session.tenantName, productName: session.branding.productName, logo, printedAt: new Date() });
+    const bytes = await renderPayslipPdf({ ...found, letterhead, pictures, printedAt: new Date() });
     return new Response(new Uint8Array(bytes), {
       headers: {
         "Content-Type": "application/pdf",

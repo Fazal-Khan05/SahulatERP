@@ -12,14 +12,14 @@ test.skip(!hasE2EEnv(), "needs the Supabase and database settings in .env.local"
 const COMPANY = "E2E Shell Traders";
 const OWNER_MENU = [
   "Home",
-  "Needs attention",
+  "Approvals",
   "Sales",
   "Customers",
   "Price lists",
   "Collections",
   "Purchases and imports",
   "Suppliers",
-  "Stock",
+  "Inventory",
   "Items",
   "Daily expenses",
   "Cash and bank",
@@ -83,20 +83,20 @@ test("the owner gets the shell: their menu, an empty inbox and their company in 
   expect(await railLabels(page)).toEqual(OWNER_MENU);
   // Only screens that exist are links.
   const rail = page.getByRole("navigation", { name: "Main" });
-  await expect(rail.getByRole("link")).toHaveText(["Home", "Needs attention", "Sales", "Customers", "Price lists", "Collections", "Purchases and imports", "Suppliers", "Stock", "Items", "Daily expenses", "Cash and bank", "Fixed assets", "Commissions", "Journals", "Reports", "Settings"]);
+  await expect(rail.getByRole("link")).toHaveText(["Home", "Approvals", "Sales", "Customers", "Price lists", "Collections", "Purchases and imports", "Suppliers", "Inventory", "Items", "Daily expenses", "Cash and bank", "Fixed assets", "Commissions", "Journals", "Reports", "Settings"]);
   await expect(rail.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
 
   await expect(page.getByText("Nothing needs your attention.").filter({ visible: true })).toHaveCount(1);
-  await rail.getByRole("link", { name: "Needs attention" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Needs attention");
+  await rail.getByRole("link", { name: "Approvals" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Approvals");
   await expect(page.getByText("Nothing needs your attention.").filter({ visible: true })).toHaveCount(1);
-  await expect(rail.getByRole("link", { name: "Needs attention" })).toHaveAttribute("aria-current", "page");
+  await expect(rail.getByRole("link", { name: "Approvals" })).toHaveAttribute("aria-current", "page");
 });
 
 test("a salesperson gets their own short menu and no settings", async ({ page }) => {
   await signIn(page, seller);
   await expect(page.getByTestId("company-name")).toHaveText(COMPANY);
-  expect(await railLabels(page)).toEqual(["Home", "Needs attention", "My customers", "Orders", "My commission"]);
+  expect(await railLabels(page)).toEqual(["Home", "Approvals", "My customers", "Orders", "My commission"]);
 
   for (const path of ["/settings", "/settings/modules"]) {
     await page.goto(path);
@@ -112,13 +112,13 @@ test("an accountant gets the books and the stock, and reaches the stock from the
   await signIn(page, bookkeeper);
   expect(await railLabels(page)).toEqual([
     "Home",
-    "Needs attention",
+    "Approvals",
     "Sales invoices",
     "Customers",
     "Price lists",
     "Bills and payments",
     "Suppliers",
-    "Stock",
+    "Inventory",
     "Items",
     "Daily expenses",
     "Bank and cash",
@@ -131,7 +131,7 @@ test("an accountant gets the books and the stock, and reaches the stock from the
     "Exchange rates",
     "Tax rates",
   ]);
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Stock", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Inventory", exact: true }).click();
   await expect(page).toHaveURL(/\/stock$/);
   await expect(page.getByText(/does not include/)).toHaveCount(0);
   // Buying too: the bills, and from there the quick market purchase.
@@ -161,13 +161,13 @@ test("switching a module off removes its menu entry for everyone, and on brings 
   const sellerContext = await browser.newContext();
   const sellerPage = await sellerContext.newPage();
   await signIn(sellerPage, seller);
-  expect(await railLabels(sellerPage)).toEqual(["Home", "Needs attention", "My customers", "Orders"]);
+  expect(await railLabels(sellerPage)).toEqual(["Home", "Approvals", "My customers", "Orders"]);
 
   await moduleRow(page, "commissions").getByRole("button", { name: "Turn on" }).click();
   await expect(moduleRow(page, "commissions").getByRole("button", { name: "Turn off" })).toBeVisible();
   expect(await railLabels(page)).toEqual(OWNER_MENU);
   await sellerPage.reload();
-  expect(await railLabels(sellerPage)).toEqual(["Home", "Needs attention", "My customers", "Orders", "My commission"]);
+  expect(await railLabels(sellerPage)).toEqual(["Home", "Approvals", "My customers", "Orders", "My commission"]);
   await sellerContext.close();
   expect(await auditCount("module.update")).toBe(2);
 });

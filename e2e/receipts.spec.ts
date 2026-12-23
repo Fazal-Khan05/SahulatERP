@@ -150,7 +150,7 @@ test("a cheque is received, deposited and cleared, and when it bounces the invoi
   expect(await journal("RC-2627-00002")).toEqual(["1130 2500 0", "1200 0 2000", "2130 0 500"]);
   expect(`${await balance("1200")} ${await balance("1130")}`).toBe("0.00 2500.00");
 
-  // It shows in the cheques register and in "Needs attention", as ready for the bank.
+  // It shows in the cheques register and in "Approvals", as ready for the bank.
   await rail(page).getByRole("link", { name: "Cheques", exact: true }).click();
   await expect(page).toHaveURL(/\/receipts\/cheques$/);
   await expect(visible(page, "cheques-in-hand")).toHaveText("2,500.00");

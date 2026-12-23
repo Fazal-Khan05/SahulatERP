@@ -2,6 +2,8 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { audit, enterTenant, isUuid, withTenant } from "@/db";
 import { UserError, pgCode } from "@/lib/errors";
+import { isColour } from "@/modules/letterhead/rules";
+import { printSettings } from "@/modules/letterhead/schema";
 import { selectMyMemberships } from "./queries";
 import {
   MODULES,
@@ -158,10 +160,12 @@ export async function setMemberActive(ctx: TenantContext, rawUserId: unknown, ac
 /**
  * Saves what the company calls the product and, optionally, its logo.
  * `logo`: bytes to set a new one, null to remove it, undefined to leave it alone.
+ * `logoAccent`: the colour the browser found in a new logo, for printed documents; it is kept
+ * beside any colour the owner chose, which wins.
  */
 export async function updateBranding(
   ctx: TenantContext,
-  input: { productName: unknown; logo?: Uint8Array | null },
+  input: { productName: unknown; logo?: Uint8Array | null; logoAccent?: unknown },
 ): Promise<void> {
   if (!can(ctx.role, "branding.update")) throw new UserError("Only an owner can change these settings.");
   const name = productNameSchema.safeParse(input.productName);
@@ -195,6 +199,13 @@ export async function updateBranding(
         .returning({ id: settings.id });
       id = row.id;
     }
+    if (logo) {
+      const logoAccent = logo.logo !== null && isColour(input.logoAccent) ? input.logoAccent : null;
+      await tx
+        .insert(printSettings)
+        .values({ tenantId: ctx.tenantId, logoAccent, createdBy: ctx.userId, updatedBy: ctx.userId })
+        .onConflictDoUpdate({ target: printSettings.tenantId, set: { logoAccent, updatedAt: sql`now()`, updatedBy: ctx.userId } });
+    }
     const hadLogo = existing?.hasLogo ?? false;
     // The audit row says whether there is a logo, never the image itself.
     await audit(tx, ctx, {
@@ -202,7 +213,7 @@ export async function updateBranding(
       entity: "settings",
       entityId: id,
       before: existing ? { productName: existing.productName, logo: hadLogo } : null,
-      after: { productName: name.data, logo: logo ? logo.logo !== null : hadLogo },
+      after: { productName: name.data, logo: logo ? logo.logo !== null : hadLogo, ...(logo?.logo && isColour(input.logoAccent) ? { logoColour: input.logoAccent } : {}) },
     });
   });
 }

@@ -11,19 +11,19 @@ import type { Permission } from "@/modules/tenant/rules";
 
 export const STOCK_REPORTS = {
   valuation: {
-    title: "Stock valuation",
+    title: "Inventory valuation",
     about: "What each warehouse holds on a day and what it is worth at weighted-average cost, against the stock account in the books.",
     permission: "stock.cost.read",
     period: false,
   },
   movement: {
-    title: "Stock movement",
+    title: "Inventory movement",
     about: "What came in and went out of each item in a period, with what it held before and after. Choose an item for each of its movements.",
     permission: "stock.cost.read",
     period: true,
   },
   ageing: {
-    title: "Stock ageing",
+    title: "Inventory ageing",
     about: "How long the stock on hand has been held, taking the newest goods received as the ones still on the shelf, and how long since each item last sold.",
     permission: "stock.cost.read",
     period: false,

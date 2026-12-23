@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { requireTenant } from "@/lib/auth/session";
 import { can } from "@/modules/tenant/rules";
 import { updateBrandingAction } from "./actions";
+import { LogoInput } from "./logo-input";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -57,14 +58,8 @@ async function General() {
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="logo">Logo</Label>
             {logo}
-            <input
-              id="logo"
-              name="logo"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="text-sm file:mr-3 file:rounded-lg file:border file:border-input file:bg-card file:px-3 file:py-1.5 file:text-sm file:font-semibold"
-            />
-            <p className="text-xs text-muted-foreground">PNG, JPEG or WebP, 256 KB or smaller.</p>
+            <LogoInput />
+            <p className="text-xs text-muted-foreground">PNG, JPEG or WebP, 256 KB or smaller. A WebP logo is left off PDFs.</p>
             {logoUrl ? (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="removeLogo" />
@@ -88,6 +83,10 @@ async function General() {
       <p className="mt-5 border-t pt-4 text-sm">
         <Link href="/print/letterhead" className="font-semibold text-primary hover:underline">
           See how printed documents will start
+        </Link>
+        <span className="text-muted-foreground"> · </span>
+        <Link href="/settings/printing" className="font-semibold text-primary hover:underline">
+          Choose the invoice template
         </Link>
       </p>
     </Card>

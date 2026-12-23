@@ -163,7 +163,7 @@ describe.skipIf(!hasDb)("stock reports", () => {
     expect(row(november, "Total").slice(3).filter(Boolean)).toEqual(["12900.00", "1800.00", "5256.00", "9444.00"]);
 
     const helmets = await report(as.owner, "movement", { from: "2026-11-01", item: helmet });
-    expect(helmets.title).toBe("Stock movement: HL-1 Helmet");
+    expect(helmets.title).toBe("Inventory movement: HL-1 Helmet");
     expect(lines(helmets).map((line) => line.replace(/[A-Z]{2}-2627-\d{5}/, "NO"))).toEqual([
       "01-11-2026 | Transfer NO | Main store |  | 3 | -1800.00 | 11 | 6800.00",
       "01-11-2026 | Transfer NO | City store | 3 |  | 1800.00 | 14 | 8600.00",
@@ -196,7 +196,7 @@ describe.skipIf(!hasDb)("stock reports", () => {
     // A member of the North branch sees North's warehouse and orders only.
     // There, chains are short by the whole reorder level, and North's 4 helmets are one below theirs.
     expect(lines(await report(keeper, "low-stock"))).toEqual(["CH-2 | Chain | 10 pc | 0 | 0 | 0 | 10 | ", "HL-1 | Helmet | 5 pc | 4 | 0 | 4 | 1 | North store 4"]);
-    await expect(report(as.salesperson, "low-stock")).rejects.toThrow("Your role does not include stock.");
+    await expect(report(as.salesperson, "low-stock")).rejects.toThrow("Your role does not include inventory.");
   });
 
   it("gives each item's sales, cost and margin, and they agree with the books", async () => {

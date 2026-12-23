@@ -20,7 +20,7 @@ const SELECT = "h-8 w-full min-w-0 rounded-lg border border-input bg-card px-2 t
 
 /** Why this person may not open the item screens, or null when they may. Items belong to Stock. */
 function refusal(session: { role: MemberRole; modules: ModuleState }): string | null {
-  if (!session.modules.inventory) return "Items are part of Stock, which is switched off for this company.";
+  if (!session.modules.inventory) return "Items are part of Inventory, which is switched off for this company.";
   return can(session.role, "item.read") ? null : "Your role does not include the item list.";
 }
 
@@ -332,6 +332,12 @@ export async function ItemDetailScreen({ params }: { params: Promise<{ id: strin
           <>
             <Link href="/items">Back to items</Link>
             {archived ? <span data-testid="archived-note"> · Archived</span> : null}
+            {session.modules.sales && can(session.role, "sales_report.read") ? (
+              <>
+                {" · "}
+                <Link href={`/sales-reports/product-summary?item=${found.id}`}>Product summary</Link>
+              </>
+            ) : null}
           </>
         }
       />

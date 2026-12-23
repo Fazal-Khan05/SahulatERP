@@ -14,7 +14,7 @@ import { MODULES, checkModuleChange, type ModuleKey, type ModuleState } from "@/
 export const MODULE_BUNDLES = {
   trading: {
     label: "Trading",
-    about: "Sales, collections, purchases, stock, cash and bank.",
+    about: "Sales, collections, purchases, inventory, cash and bank.",
     modules: { sales: true, collections: true, purchasing: true, imports: false, inventory: true, cash_bank: true, commissions: false, payroll: false, fbr: false },
   },
   importer: {

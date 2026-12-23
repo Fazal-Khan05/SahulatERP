@@ -1,8 +1,11 @@
 import "server-only";
-import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { formatDateTime } from "@/lib/format";
 import { formatAmount } from "@/lib/money";
 import { formatIsoDate } from "@/modules/currencies/rules";
+import { LetterheadPdf } from "@/modules/letterhead/pdf";
+import type { LetterheadPictures } from "@/modules/letterhead/queries";
+import type { Letterhead } from "@/modules/letterhead/rules";
 import type { CustomerStatement } from "./queries";
 
 // The PDF of a customer statement: the same as the printed page, on A4, in the PDF's built-in
@@ -10,10 +13,6 @@ import type { CustomerStatement } from "./queries";
 
 const styles = StyleSheet.create({
   page: { paddingTop: 36, paddingBottom: 48, paddingHorizontal: 36, fontSize: 9, fontFamily: "Helvetica", color: "#111" },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 2, borderBottomColor: "#111", paddingBottom: 10 },
-  headerLeft: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
-  logo: { height: 48, maxWidth: 140, objectFit: "contain", marginRight: 12 },
-  company: { fontSize: 18, fontFamily: "Helvetica-Bold" },
   muted: { color: "#555" },
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginTop: 16, marginBottom: 10 },
   title: { fontSize: 15, fontFamily: "Helvetica-Bold" },
@@ -28,27 +27,12 @@ const styles = StyleSheet.create({
 const col = { date: { width: 62 }, what: { flexGrow: 1, flexBasis: 0, paddingRight: 4 }, number: { width: 88 }, amount: { width: 70, textAlign: "right" as const } };
 const balance = (amount: CustomerStatement["statement"]["closing"]) => (amount.isNegative() ? `${formatAmount(amount.abs())} CR` : formatAmount(amount));
 
-/** react-pdf draws PNG and JPEG pictures only; a WebP logo is left off. */
-function logoSource(logo: { bytes: Uint8Array; contentType: string } | null) {
-  if (logo?.contentType === "image/png") return { data: Buffer.from(logo.bytes), format: "png" as const };
-  if (logo?.contentType === "image/jpeg") return { data: Buffer.from(logo.bytes), format: "jpg" as const };
-  return null;
-}
-
-function StatementPdf({ data, companyName, productName, logo, printedAt }: { data: CustomerStatement; companyName: string; productName: string; logo: { bytes: Uint8Array; contentType: string } | null; printedAt: Date }) {
-  const source = logoSource(logo);
+function StatementPdf({ data, letterhead, pictures, printedAt }: { data: CustomerStatement; letterhead: Letterhead; pictures: LetterheadPictures; printedAt: Date }) {
   const { statement } = data;
   return (
-    <Document title={`Statement ${data.customer.name} ${data.from} to ${data.to}`} author={companyName} creator={productName} producer={productName}>
+    <Document title={`Statement ${data.customer.name} ${data.from} to ${data.to}`} author={letterhead.companyName} creator={letterhead.productName} producer={letterhead.productName}>
       <Page size="A4" style={styles.page}>
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            {/* eslint-disable-next-line jsx-a11y/alt-text -- a PDF picture has no alt text */}
-            {source ? <Image src={source} style={styles.logo} /> : null}
-            <Text style={styles.company}>{companyName}</Text>
-          </View>
-          <Text style={styles.muted}>{productName}</Text>
-        </View>
+        <LetterheadPdf letterhead={letterhead} pictures={pictures} showProduct />
         <View style={styles.titleRow}>
           <Text style={styles.title}>Statement of account</Text>
           <Text>

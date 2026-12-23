@@ -74,7 +74,7 @@ test("an owner reads the sales analysis, each report agreeing with the books", a
 
   // The Reports page lists them under their own heading.
   await page.goto("/reports");
-  await expect(page.getByRole("list", { name: "Sales analysis" }).getByRole("link")).toHaveText(["Sales by customer", "Sales by item", "Sales by salesperson", "Sales by city", "Sales by month", "Sales register"]);
+  await expect(page.getByRole("list", { name: "Sales analysis" }).getByRole("link")).toHaveText(["Sales by customer", "Sales by item", "Product summary", "Sales by salesperson", "Sales by city", "Sales by month", "Sales register"]);
   await page.getByRole("list", { name: "Sales analysis" }).getByRole("link", { name: "Sales by customer" }).click();
 
   // By customer: 5,000 and 3,000, costing 3,000 and 1,800, and the books agree.

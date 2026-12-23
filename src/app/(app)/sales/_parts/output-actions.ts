@@ -6,11 +6,7 @@ import { UserError, logFailure } from "@/lib/errors";
 import type { FormState } from "@/lib/form-state";
 import { emailSalesDocument, settleEmail } from "@/modules/sales-email/commands";
 import { mailSenderFromEnvironment } from "@/modules/sales-email/sender";
-import { renderSalesPdf } from "@/modules/sales-print/pdf";
-import { getPrintableDocument } from "@/modules/sales-print/queries";
-import { pdfFileName } from "@/modules/sales-print/rules";
-import { printView } from "@/modules/sales-print/view";
-import { getLogo } from "@/modules/tenant/queries";
+import { salesPdfFile } from "@/modules/sales-print/document";
 
 // Step 23: emailing a sales document. The company comes from the verified session; the document's
 // id arrives bound to the action and is checked again in the command.
@@ -37,10 +33,9 @@ export async function emailSalesAction(documentId: string, _: FormState, formDat
   try {
     const session = await requireSales();
     const outcome = await emailSalesDocument(session, mailSenderFromEnvironment(), { documentId, form: { to: formData.get("to"), subject: formData.get("subject"), message: formData.get("message") } }, async () => {
-      const [printable, logo] = await Promise.all([getPrintableDocument(session, documentId, session.tenantName), getLogo(session.userId, session.tenantId)]);
-      if (!printable) throw new UserError("That document was not found.");
-      const bytes = await renderSalesPdf({ view: printView(printable), companyName: session.tenantName, productName: session.branding.productName, logo, printedAt: new Date() });
-      return { filename: pdfFileName(printable.document.number), bytes };
+      const file = await salesPdfFile(session, documentId);
+      if (!file) throw new UserError("That document was not found.");
+      return file;
     });
     refresh();
     return outcome === "sent" ? { ok: true, message: SAID.sent } : { error: SAID[outcome] };

@@ -5,7 +5,7 @@ import { todayIso } from "@/lib/format";
 import { getCustomerStatement } from "@/modules/recovery/queries";
 import { readPeriod } from "@/modules/recovery/rules";
 import { renderStatementPdf, statementFileName } from "@/modules/recovery/statement-pdf";
-import { getLogo } from "@/modules/tenant/queries";
+import { getPdfLetterhead } from "@/modules/letterhead/queries";
 import { can } from "@/modules/tenant/rules";
 
 const notFound = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
@@ -19,9 +19,9 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/print
   if (!session || !session.modules.collections || !can(session.role, "recovery.read")) return notFound();
   try {
     const period = readPeriod(Object.fromEntries(request.nextUrl.searchParams), todayIso(new Date()));
-    const [data, logo] = await Promise.all([getCustomerStatement(session, id, period), getLogo(session.userId, session.tenantId)]);
+    const [data, { letterhead, pictures }] = await Promise.all([getCustomerStatement(session, id, period), getPdfLetterhead(session)]);
     if (!data) return notFound();
-    const bytes = await renderStatementPdf({ data, companyName: session.tenantName, productName: session.branding.productName, logo, printedAt: new Date() });
+    const bytes = await renderStatementPdf({ data, letterhead, pictures, printedAt: new Date() });
     return new Response(new Uint8Array(bytes), {
       headers: {
         "Content-Type": "application/pdf",

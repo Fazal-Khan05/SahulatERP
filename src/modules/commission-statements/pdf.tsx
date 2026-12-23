@@ -1,9 +1,12 @@
 import "server-only";
-import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type Decimal from "decimal.js";
 import { formatDateTime } from "@/lib/format";
 import { formatAmount } from "@/lib/money";
 import { formatIsoDate } from "@/modules/currencies/rules";
+import { LetterheadPdf } from "@/modules/letterhead/pdf";
+import type { LetterheadPictures } from "@/modules/letterhead/queries";
+import type { Letterhead } from "@/modules/letterhead/rules";
 import type { CommissionStatementData } from "./queries";
 import { owedToThem, waitingForCustomers } from "./rules";
 
@@ -19,17 +22,6 @@ const styles = StyleSheet.create({
     fontFamily: "Helvetica",
     color: "#111",
   },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderBottomWidth: 2,
-    borderBottomColor: "#111",
-    paddingBottom: 10,
-  },
-  headerLeft: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
-  logo: { height: 48, maxWidth: 140, objectFit: "contain", marginRight: 12 },
-  company: { fontSize: 18, fontFamily: "Helvetica-Bold" },
   muted: { color: "#555" },
   titleRow: {
     flexDirection: "row",
@@ -88,36 +80,20 @@ const col = {
 };
 const cell = (amount: Decimal) => (amount.isZero() ? "" : formatAmount(amount));
 
-/** react-pdf draws PNG and JPEG pictures only; a WebP logo is left off. */
-function logoSource(logo: { bytes: Uint8Array; contentType: string } | null) {
-  if (logo?.contentType === "image/png") return { data: Buffer.from(logo.bytes), format: "png" as const };
-  if (logo?.contentType === "image/jpeg") return { data: Buffer.from(logo.bytes), format: "jpg" as const };
-  return null;
-}
-
 type Props = {
   data: CommissionStatementData;
-  companyName: string;
-  productName: string;
-  logo: { bytes: Uint8Array; contentType: string } | null;
+  letterhead: Letterhead;
+  pictures: LetterheadPictures;
   printedAt: Date;
 };
 
-function CommissionStatementPdf({ data, companyName, productName, logo, printedAt }: Props) {
-  const source = logoSource(logo);
+function CommissionStatementPdf({ data, letterhead, pictures, printedAt }: Props) {
   const { statement, person } = data;
   const owed = owedToThem(statement.closing);
   return (
-    <Document title={`Commission statement ${person.name} ${data.from} to ${data.to}`} author={companyName} creator={productName} producer={productName}>
+    <Document title={`Commission statement ${person.name} ${data.from} to ${data.to}`} author={letterhead.companyName} creator={letterhead.productName} producer={letterhead.productName}>
       <Page size="A4" style={styles.page}>
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            {/* eslint-disable-next-line jsx-a11y/alt-text -- a PDF picture has no alt text */}
-            {source ? <Image src={source} style={styles.logo} /> : null}
-            <Text style={styles.company}>{companyName}</Text>
-          </View>
-          <Text style={styles.muted}>{productName}</Text>
-        </View>
+        <LetterheadPdf letterhead={letterhead} pictures={pictures} showProduct />
         <View style={styles.titleRow}>
           <Text style={styles.title}>Commission statement</Text>
           <Text>

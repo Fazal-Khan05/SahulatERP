@@ -1,8 +1,11 @@
 import "server-only";
-import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type Decimal from "decimal.js";
 import { formatDateTime } from "@/lib/format";
 import { formatAmount } from "@/lib/money";
+import { LetterheadPdf } from "@/modules/letterhead/pdf";
+import type { LetterheadPictures } from "@/modules/letterhead/queries";
+import type { Letterhead } from "@/modules/letterhead/rules";
 import type { PayslipRow, RunDetail } from "./queries";
 import { RUN_STATUS_LABELS } from "./rules";
 
@@ -11,10 +14,6 @@ import { RUN_STATUS_LABELS } from "./rules";
 
 const styles = StyleSheet.create({
   page: { paddingTop: 36, paddingBottom: 48, paddingHorizontal: 36, fontSize: 9, fontFamily: "Helvetica", color: "#111" },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 2, borderBottomColor: "#111", paddingBottom: 10 },
-  headerLeft: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
-  logo: { height: 48, maxWidth: 140, objectFit: "contain", marginRight: 12 },
-  company: { fontSize: 18, fontFamily: "Helvetica-Bold" },
   muted: { color: "#555" },
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginTop: 16, marginBottom: 10 },
   title: { fontSize: 15, fontFamily: "Helvetica-Bold" },
@@ -28,13 +27,6 @@ const styles = StyleSheet.create({
   note: { marginTop: 12, color: "#555" },
   footer: { position: "absolute", bottom: 20, left: 36, right: 36, flexDirection: "row", justifyContent: "space-between", fontSize: 7, color: "#555" },
 });
-
-/** react-pdf draws PNG and JPEG pictures only; a WebP logo is left off. */
-function logoSource(logo: { bytes: Uint8Array; contentType: string } | null) {
-  if (logo?.contentType === "image/png") return { data: Buffer.from(logo.bytes), format: "png" as const };
-  if (logo?.contentType === "image/jpeg") return { data: Buffer.from(logo.bytes), format: "jpg" as const };
-  return null;
-}
 
 const monthName = (month: string) => new Date(`${month}T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -65,27 +57,18 @@ function Lines({ title, lines, total }: { title: string; lines: { label: string;
 type Props = {
   run: Omit<RunDetail, "payslips">;
   payslip: PayslipRow;
-  companyName: string;
-  productName: string;
-  logo: { bytes: Uint8Array; contentType: string } | null;
+  letterhead: Letterhead;
+  pictures: LetterheadPictures;
   printedAt: Date;
 };
 
-function PayslipPdf({ run, payslip: slip, companyName, productName, logo, printedAt }: Props) {
-  const source = logoSource(logo);
+function PayslipPdf({ run, payslip: slip, letterhead, pictures, printedAt }: Props) {
   const of = (kind: string) => slip.lines.filter((line) => line.kind === kind);
   const days = slip.payBasis === "daily" ? `${slip.daysWorked.toFixed()} days worked` : `${slip.daysWorked.toFixed()} of ${slip.daysInMonth} days paid${slip.unpaidDays.gt(0) ? `, ${slip.unpaidDays.toFixed()} unpaid` : ""}`;
   return (
-    <Document title={`Payslip ${slip.code} ${monthName(run.month)}`} author={companyName} creator={productName} producer={productName}>
+    <Document title={`Payslip ${slip.code} ${monthName(run.month)}`} author={letterhead.companyName} creator={letterhead.productName} producer={letterhead.productName}>
       <Page size="A4" style={styles.page}>
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            {/* eslint-disable-next-line jsx-a11y/alt-text -- a PDF picture has no alt text */}
-            {source ? <Image src={source} style={styles.logo} /> : null}
-            <Text style={styles.company}>{companyName}</Text>
-          </View>
-          <Text style={styles.muted}>{productName}</Text>
-        </View>
+        <LetterheadPdf letterhead={letterhead} pictures={pictures} showProduct />
         <View style={styles.titleRow}>
           <Text style={styles.title}>Payslip for {monthName(run.month)}</Text>
           <Text>{run.number ?? RUN_STATUS_LABELS[run.status]}</Text>

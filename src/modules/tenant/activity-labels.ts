@@ -20,6 +20,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "stock_branch_transfer.send": "Sent stock to another branch",
   "stock_branch_transfer.receive": "Received stock from another branch",
   "settings.update": "Changed the product name or logo",
+  "print_settings.update": "Changed the printed details or template",
   "module.update": "Switched a module",
   "file.upload": "Added a file",
   "currency.set_base": "Chose the base currency",

@@ -1,10 +1,6 @@
 import { getSessionUser, getTenantSession } from "@/lib/auth/session";
 import { UserError, logFailure } from "@/lib/errors";
-import { renderSalesPdf } from "@/modules/sales-print/pdf";
-import { getPrintableDocument } from "@/modules/sales-print/queries";
-import { pdfFileName } from "@/modules/sales-print/rules";
-import { printView } from "@/modules/sales-print/view";
-import { getLogo } from "@/modules/tenant/queries";
+import { salesPdfFile } from "@/modules/sales-print/document";
 
 const notFound = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
 
@@ -18,14 +14,13 @@ export async function GET(_: Request, { params }: RouteContext<"/print/sales/[id
   if (!session || !session.modules.sales) return notFound();
 
   try {
-    const [printable, logo] = await Promise.all([getPrintableDocument(session, id, session.tenantName), getLogo(session.userId, session.tenantId)]);
-    if (!printable) return notFound();
-    const bytes = await renderSalesPdf({ view: printView(printable), companyName: session.tenantName, productName: session.branding.productName, logo, printedAt: new Date() });
-    return new Response(new Uint8Array(bytes), {
+    const file = await salesPdfFile(session, id);
+    if (!file) return notFound();
+    return new Response(new Uint8Array(file.bytes), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Length": String(bytes.byteLength),
-        "Content-Disposition": `attachment; filename="${pdfFileName(printable.document.number)}"`,
+        "Content-Length": String(file.bytes.byteLength),
+        "Content-Disposition": `attachment; filename="${file.filename}"`,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },

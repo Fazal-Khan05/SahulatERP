@@ -6,7 +6,7 @@ import { renderCommissionStatementPdf } from "@/modules/commission-statements/pd
 import { canReadStatements, getCommissionStatement } from "@/modules/commission-statements/queries";
 import { statementFileName } from "@/modules/commission-statements/rules";
 import { readPeriod } from "@/modules/recovery/rules";
-import { getLogo } from "@/modules/tenant/queries";
+import { getPdfLetterhead } from "@/modules/letterhead/queries";
 
 const notFound = () =>
   new Response("Not found", {
@@ -23,13 +23,12 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/print
   if (!session || !session.modules.commissions || !canReadStatements(session)) return notFound();
   try {
     const period = readPeriod(Object.fromEntries(request.nextUrl.searchParams), todayIso(new Date()));
-    const [data, logo] = await Promise.all([getCommissionStatement(session, userId, period), getLogo(session.userId, session.tenantId)]);
+    const [data, { letterhead, pictures }] = await Promise.all([getCommissionStatement(session, userId, period), getPdfLetterhead(session)]);
     if (!data) return notFound();
     const bytes = await renderCommissionStatementPdf({
       data,
-      companyName: session.tenantName,
-      productName: session.branding.productName,
-      logo,
+      letterhead,
+      pictures,
       printedAt: new Date(),
     });
     return new Response(new Uint8Array(bytes), {

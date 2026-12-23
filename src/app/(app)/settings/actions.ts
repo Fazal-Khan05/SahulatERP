@@ -8,6 +8,8 @@ import { objectStore } from "@/lib/storage";
 import { addCurrency, setBaseCurrency, setRate } from "@/modules/currencies/commands";
 import { uploadFile } from "@/modules/files/commands";
 import { FILE_MAX_BYTES } from "@/modules/files/rules";
+import { updatePrintSettings } from "@/modules/letterhead/commands";
+import { MAX_SIGNATURES, PICTURE_MAX_BYTES } from "@/modules/letterhead/rules";
 import { openFiscalYear, setPeriodLocked } from "@/modules/numbering/commands";
 import { addTaxCategory, setTaxRate, setWithholdingRate } from "@/modules/tax/commands";
 import { createWarehouse } from "@/modules/warehouses/commands";
@@ -87,12 +89,40 @@ export async function updateBrandingAction(_: FormState, formData: FormData): Pr
     logo = new Uint8Array(await file.arrayBuffer());
   }
   try {
-    await updateBranding(session, { productName: formData.get("productName"), logo });
+    await updateBranding(session, { productName: formData.get("productName"), logo, logoAccent: formData.get("logoAccent") });
   } catch (error) {
     return refusal("update settings", error);
   }
   refresh();
   return { ok: true, message: "Saved." };
+}
+
+/** What the company prints on its documents, and how its invoices look. */
+export async function updatePrintSettingsAction(_: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireTenant();
+  const file = formData.get("picture");
+  let picture: Uint8Array | null | undefined;
+  if (formData.get("removePicture") === "on") {
+    picture = null;
+  } else if (file instanceof File && file.size > 0) {
+    if (file.size > PICTURE_MAX_BYTES) return { error: "The second picture must be 256 KB or smaller." };
+    picture = new Uint8Array(await file.arrayBuffer());
+  }
+  const typed = (name: string) => String(formData.get(name) ?? "");
+  const names = formData.getAll("signatureName");
+  const labels = formData.getAll("signatureLabel");
+  try {
+    await updatePrintSettings(session, {
+      ...Object.fromEntries(["address", "phones", "email", "website", "licenceNumber", "bankDetails", "terms", "template", "accent", "logoAccent"].map((name) => [name, typed(name)])),
+      signatures: Array.from({ length: Math.min(MAX_SIGNATURES, Math.max(names.length, labels.length)) }, (_, index) => ({ name: String(names[index] ?? ""), label: String(labels[index] ?? "") })),
+      showPreviousBalance: formData.get("showPreviousBalance") === "on",
+      picture,
+    });
+  } catch (error) {
+    return refusal("update print settings", error);
+  }
+  refresh();
+  return { ok: true, message: "Saved. Documents print this way from now on." };
 }
 
 export async function setModuleAction(_: FormState, formData: FormData): Promise<FormState> {

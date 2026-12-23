@@ -7,9 +7,9 @@ import { addUnit, createItem } from "@/modules/items/commands";
 import { seedAccounts } from "@/modules/ledger/commands";
 import { openFiscalYear } from "@/modules/numbering/commands";
 import { createParty } from "@/modules/parties/commands";
-import { renderSalesPdf } from "@/modules/sales-print/pdf";
+import { DEFAULT_PRINT_SETTINGS } from "@/modules/letterhead/rules";
+import { salesPdfFile } from "@/modules/sales-print/document";
 import { getPrintableDocument } from "@/modules/sales-print/queries";
-import { pdfFileName } from "@/modules/sales-print/rules";
 import { printView } from "@/modules/sales-print/view";
 import { getTimeline } from "@/modules/sales-timeline/queries";
 import { cancelSalesDocument, postDelivery, saveDeliveryDraft, saveSalesDraft, startDelivery, submitSalesDocument } from "@/modules/sales/commands";
@@ -71,9 +71,9 @@ function fakeSender(answers: { send?: SendResult | Error; lookup?: SendResult | 
 }
 
 async function pdfOf(who: TenantContext, id: string) {
-  const printable = await getPrintableDocument(who, id, who.tenantName);
-  if (!printable) throw new Error("not printable");
-  return { filename: pdfFileName(printable.document.number), bytes: await renderSalesPdf({ view: printView(printable), companyName: who.tenantName, productName: "SahulatERP", logo: null, printedAt: new Date() }) };
+  const file = await salesPdfFile({ ...who, branding: { productName: "SahulatERP", logoUrl: null } }, id);
+  if (!file) throw new Error("not printable");
+  return file;
 }
 const send = (who: TenantContext, sender: MailSender | null, documentId: string, extra: Parameters<typeof form>[0] = {}) => emailSalesDocument(who, sender, { documentId, form: form(extra) }, () => pdfOf(who, documentId));
 
@@ -126,34 +126,34 @@ describe.skipIf(!hasDb)("printing and emailing sales documents", () => {
 
   it("prints a numbered document with its buyer and total in words, and nothing of a draft", async () => {
     const { id: draft } = await saveSalesDraft(as.salesperson, null, { kind: "quotation", date: D, customerId: khan, warehouseId: warehouse, lines: [{ itemId: pad, quantity: "4", unitId: "", unitPrice: "", discountPercent: "", description: "" }], shares: [] });
-    expect(await getPrintableDocument(as.salesperson, draft, "Test Traders")).toBeNull();
+    expect(await getPrintableDocument(as.salesperson, draft)).toBeNull();
 
     await submitSalesDocument(as.salesperson, draft);
-    const printable = (await getPrintableDocument(as.salesperson, draft, "Test Traders"))!;
-    expect(printable).toMatchObject({ title: "Quotation", prices: true, seller: { name: "Test Traders", ntn: "7654321", strn: null }, words: "Rupees One Thousand Two Hundred Fifty Only" });
-    const view = printView(printable);
+    const printable = (await getPrintableDocument(as.salesperson, draft))!;
+    expect(printable).toMatchObject({ title: "Quotation", prices: true, buyer: { name: "Khan Autos", code: "C-001" }, previousBalance: null, words: "Rupees One Thousand Two Hundred Fifty Only" });
+    const view = printView(printable, DEFAULT_PRINT_SETTINGS);
     expect(view.buyer).toEqual(["Khan Autos", "Shop 4, Main Market", "Punjab"]);
     expect(view.table.rows).toEqual([["BP-100", "Brake pad", "4 pc", "312.50", "1,250.00"]]);
     expect(view.table.totals).toEqual([{ label: "Total (PKR)", amount: "1,250.00", strong: true }]);
 
     // Another salesperson, and another company, do not see it at all.
-    expect(await getPrintableDocument(second, draft, "Test Traders")).toBeNull();
-    expect(await getPrintableDocument(other, draft, "x")).toBeNull();
+    expect(await getPrintableDocument(second, draft)).toBeNull();
+    expect(await getPrintableDocument(other, draft)).toBeNull();
   });
 
   it("prints a delivery note without prices, and an order without prices for the warehouse", async () => {
     const { id: order } = await saveSalesDraft(as.owner, null, { kind: "order", date: D, customerId: khan, warehouseId: warehouse, lines: [{ itemId: pad, quantity: "2", unitId: "", unitPrice: "", discountPercent: "", description: "" }], shares: [] });
     await submitSalesDocument(as.owner, order);
-    expect((await getPrintableDocument(as.warehouse_manager, order, "x"))!.prices).toBe(false);
-    expect((await getPrintableDocument(as.auditor, order, "x"))!.prices).toBe(true);
+    expect((await getPrintableDocument(as.warehouse_manager, order))!.prices).toBe(false);
+    expect((await getPrintableDocument(as.auditor, order))!.prices).toBe(true);
 
     const { id: note } = await startDelivery(as.warehouse_manager, order);
     const draft = (await getSalesDocument(as.warehouse_manager, note))!;
     await saveDeliveryDraft(as.warehouse_manager, note, { date: D, lines: draft.lines.map((l) => ({ sourceLineId: l.sourceLineId, quantity: l.quantity.toFixed() })) });
     await postDelivery(as.warehouse_manager, note);
-    const printable = (await getPrintableDocument(as.owner, note, "x"))!;
+    const printable = (await getPrintableDocument(as.owner, note))!;
     expect(printable).toMatchObject({ title: "Delivery note", prices: false, words: null });
-    const view = printView(printable);
+    const view = printView(printable, DEFAULT_PRINT_SETTINGS);
     expect(view.table.columns.map((c) => c.label)).toEqual(["Item", "Description", "Quantity"]);
     expect(view.signatures).toHaveLength(2);
     expect(view.facts).toContainEqual(["Sales order", "SO-2627-00001"]);

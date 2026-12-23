@@ -28,7 +28,7 @@ const d = (value: string | null | undefined) => new Decimal(value ?? "0");
 export function requireStockReport(ctx: TenantContext, report: StockReportKey): void {
   const permission = STOCK_REPORTS[report].permission;
   if (!can(ctx.role, permission)) {
-    throw new UserError(permission === "stock.read" ? "Your role does not include stock." : "Only an owner, an accountant or an auditor can see what stock cost.");
+    throw new UserError(permission === "stock.read" ? "Your role does not include inventory." : "Only an owner, an accountant or an auditor can see what stock cost.");
   }
 }
 
@@ -109,7 +109,7 @@ const DOCUMENT_WORDS: Record<string, string> = {
   stock_transfer: "Transfer",
   stock_branch_transfer: "Transfer between branches",
   stock_adjustment: "Adjustment",
-  stock_count: "Stock count",
+  stock_count: "Inventory count",
   credit_note: "Credit note",
   goods_receipt: "Goods received",
   supplier_return: "Sent back to supplier",

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { PageLoading } from "@/components/page-loading";
 import { AdjustmentsScreen } from "../_parts/screens";
 
-export const metadata: Metadata = { title: "Stock adjustments" };
+export const metadata: Metadata = { title: "Inventory adjustments" };
 
 export default function AdjustmentsPage() {
   return (

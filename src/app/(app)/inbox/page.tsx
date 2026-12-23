@@ -9,7 +9,7 @@ import { waiting as moneyWaiting } from "./_sources/money";
 import { waiting as sellingWaiting } from "./_sources/selling";
 import { waiting as stockWaiting } from "./_sources/stock";
 
-export const metadata: Metadata = { title: "Needs attention" };
+export const metadata: Metadata = { title: "Approvals" };
 
 // The one list of things waiting on this person. It fills in as the modules that put work into
 // it are built. Each of the three tracks adds its own work in its own file in ./_sources; this
@@ -29,7 +29,7 @@ async function InboxList() {
   const items = (await Promise.all(SOURCES.map((source) => source(session)))).flat();
   return (
     <>
-      <PageHead title="Needs attention" sub="Everything that is waiting on you, in one list." />
+      <PageHead title="Approvals" sub="Everything that is waiting on you, in one list." />
       <Card>
         {items.length === 0 ? (
           <Empty>Nothing needs your attention.</Empty>

@@ -332,6 +332,12 @@ export async function ItemDetailScreen({ params }: { params: Promise<{ id: strin
           <>
             <Link href="/items">Back to items</Link>
             {archived ? <span data-testid="archived-note"> · Archived</span> : null}
+            {session.modules.sales && can(session.role, "sales_report.read") ? (
+              <>
+                {" · "}
+                <Link href={`/sales-reports/product-summary?item=${found.id}`}>Product summary</Link>
+              </>
+            ) : null}
           </>
         }
       />

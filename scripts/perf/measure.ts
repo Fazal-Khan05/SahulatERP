@@ -9,6 +9,8 @@ import { listDailyExpenses } from "@/modules/daily-expenses/queries";
 import { listAllPurchases, listAllSales } from "@/modules/document-lists/queries";
 import { listMoneyInOut } from "@/modules/money-in-out/queries";
 import { listRuns } from "@/modules/payroll-runs/queries";
+import { getProductSummary, listProductSales } from "@/modules/product-summary/queries";
+import { readListFilter, readProductFilter } from "@/modules/product-summary/rules";
 import { getSalesReport } from "@/modules/sales-reports/queries";
 import { SALES_REPORTS, type SalesReportKey } from "@/modules/sales-reports/rules";
 import { getCompanySetup } from "@/modules/setup/queries";
@@ -171,6 +173,14 @@ export async function measurePerf(): Promise<string[]> {
       await time("Sales reports", `${report}, the month`, (ctx) => getSalesReport(ctx, report, { ...month, branchId: null }));
       await time("Sales reports", `${report}, the year`, (ctx) => getSalesReport(ctx, report, { ...year, branchId: null }));
     }
+
+    // ── The product summary: every product, and the most sold one each way it is shown ────────
+    const dates = { yearStart: first, today };
+    for (const [by, period] of [["daily", month], ["monthly", year], ["yearly", year]] as const) {
+      for (const view of ["sales", "customers"]) await time("Product summary", `one product, ${by}, ${view}`, (ctx) => getProductSummary(ctx, readProductFilter({ item, by, view, ...period }, dates)!, first));
+    }
+    await time("Product summary", "one product, the year, as a file", (ctx) => getProductSummary(ctx, readProductFilter({ item, by: "daily", ...year }, dates)!, first, null));
+    await time("Product summary", "every product", (ctx) => listProductSales(ctx, readListFilter({}), dates));
 
     // ── Money in, and recovery ────────────────────────────────────────────────────────────────
     await time("Receipts", "list", (ctx) => listReceipts(ctx));

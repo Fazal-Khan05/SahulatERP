@@ -72,8 +72,8 @@ export function StatementBody({ data }: { data: CustomerStatement }) {
               <th className="py-1.5 pr-3 font-semibold">Date</th>
               <th className="py-1.5 pr-3 font-semibold">What</th>
               <th className="py-1.5 pr-3 font-semibold">Number</th>
-              <th className="py-1.5 pr-3 text-right font-semibold">Charged</th>
-              <th className="py-1.5 pr-3 text-right font-semibold">Paid</th>
+              <th className="py-1.5 pr-3 text-right font-semibold">Debit</th>
+              <th className="py-1.5 pr-3 text-right font-semibold">Credit</th>
               <th className="py-1.5 text-right font-semibold">Balance</th>
             </tr>
           </thead>
@@ -101,7 +101,7 @@ export function StatementBody({ data }: { data: CustomerStatement }) {
           <tfoot className="border-t-2 border-foreground font-bold">
             <tr>
               <td className="py-1.5 pr-3" colSpan={3}>
-                Balance on {formatIsoDate(data.to)}
+                Closing balance on {formatIsoDate(data.to)}
               </td>
               <td className="py-1.5 pr-3 text-right whitespace-nowrap tabular-nums">{formatAmount(statement.debits)}</td>
               <td className="py-1.5 pr-3 text-right whitespace-nowrap tabular-nums">{formatAmount(statement.credits)}</td>
@@ -116,28 +116,30 @@ export function StatementBody({ data }: { data: CustomerStatement }) {
       {open.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing is unpaid.</p>
       ) : (
-        <table aria-label="Unpaid invoices" className="w-full text-left text-sm">
-          <thead className="border-b text-muted-foreground">
-            <tr>
-              <th className="py-1.5 pr-3 font-medium">Number</th>
-              <th className="py-1.5 pr-3 font-medium">Date</th>
-              <th className="py-1.5 pr-3 font-medium">Due</th>
-              <th className="py-1.5 pr-3 text-right font-medium">Amount</th>
-              <th className="py-1.5 text-right font-medium">Still to pay</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {open.map((item) => (
-              <tr key={item.id}>
-                <td className="py-1.5 pr-3 whitespace-nowrap">{item.number ?? "Opening balance"}</td>
-                <td className="py-1.5 pr-3 whitespace-nowrap">{formatIsoDate(item.date)}</td>
-                <td className="py-1.5 pr-3 whitespace-nowrap">{formatIsoDate(item.dueDate)}</td>
-                <td className="py-1.5 pr-3 text-right whitespace-nowrap tabular-nums">{formatAmount(item.total)}</td>
-                <td className="py-1.5 text-right whitespace-nowrap tabular-nums">{formatAmount(item.outstanding)}</td>
+        <div className="overflow-x-auto">
+          <table aria-label="Unpaid invoices" className="w-full min-w-[500px] text-left text-sm">
+            <thead className="border-b text-muted-foreground">
+              <tr>
+                <th className="py-1.5 pr-3 font-medium">Number</th>
+                <th className="py-1.5 pr-3 font-medium">Date</th>
+                <th className="py-1.5 pr-3 font-medium">Due</th>
+                <th className="py-1.5 pr-3 text-right font-medium">Amount</th>
+                <th className="py-1.5 text-right font-medium">Still to pay</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y">
+              {open.map((item) => (
+                <tr key={item.id}>
+                  <td className="py-1.5 pr-3 whitespace-nowrap">{item.number ?? "Opening balance"}</td>
+                  <td className="py-1.5 pr-3 whitespace-nowrap">{formatIsoDate(item.date)}</td>
+                  <td className="py-1.5 pr-3 whitespace-nowrap">{formatIsoDate(item.dueDate)}</td>
+                  <td className="py-1.5 pr-3 text-right whitespace-nowrap tabular-nums">{formatAmount(item.total)}</td>
+                  <td className="py-1.5 text-right whitespace-nowrap tabular-nums">{formatAmount(item.outstanding)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );

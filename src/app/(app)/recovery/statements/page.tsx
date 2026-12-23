@@ -8,8 +8,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireTenant } from "@/lib/auth/session";
 import { todayIso } from "@/lib/format";
-import { findRecoveryCustomers, getCustomerStatement } from "@/modules/recovery/queries";
-import { readPeriod } from "@/modules/recovery/rules";
+import { findRecoveryCustomers, getCustomerStatement, getLedgerPeriods } from "@/modules/recovery/queries";
+import { readPeriod, seesWholeBalance } from "@/modules/recovery/rules";
 import { mailSenderFromEnvironment } from "@/modules/sales-email/sender";
 import { WhatsAppShare } from "@/modules/whatsapp-share/button";
 import { getShareFacts } from "@/modules/whatsapp-share/queries";
@@ -37,7 +37,9 @@ async function Statements({ searchParams }: { searchParams: Promise<Record<strin
   const period = readPeriod(raw, today);
   const customerId = one(raw.customer);
   const search = one(raw.q);
-  const [found, data, share] = await Promise.all([customerId ? [] : findRecoveryCustomers(session, search), customerId ? getCustomerStatement(session, customerId, period) : null, customerId ? getShareFacts(session, customerId) : null]);
+  const [found, data, share, periods] = await Promise.all([customerId ? [] : findRecoveryCustomers(session, search), customerId ? getCustomerStatement(session, customerId, period) : null, customerId ? getShareFacts(session, customerId) : null, getLedgerPeriods(session, today)]);
+  // What goes to the customer carries their whole balance: not for someone who sees some branches only.
+  const whole = seesWholeBalance(session);
   const query = (extra: Record<string, string> = {}) => new URLSearchParams({ from: period.from, to: period.to, ...extra }).toString();
 
   return (
@@ -48,7 +50,19 @@ async function Statements({ searchParams }: { searchParams: Promise<Record<strin
         {data ? (
           <>
             <Card>
-              <form method="get" className="flex flex-wrap items-end gap-3">
+              <nav aria-label="Period" className="mb-4 flex flex-wrap gap-2">
+                {periods.map(({ label, from, to }) => (
+                  <Link
+                    key={label}
+                    href={`/recovery/statements?${new URLSearchParams({ customer: data.customer.id, from, to })}`}
+                    aria-current={from === period.from && to === period.to ? "true" : undefined}
+                    className={buttonVariants({ variant: from === period.from && to === period.to ? "secondary" : "outline", size: "sm" })}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+              <form key={`${period.from} ${period.to}`} method="get" className="flex flex-wrap items-end gap-3">
                 <input type="hidden" name="customer" value={data.customer.id} />
                 <Field label="From" name="from" type="date" defaultValue={period.from} required />
                 <Field label="To" name="to" type="date" defaultValue={period.to} required />
@@ -59,23 +73,29 @@ async function Statements({ searchParams }: { searchParams: Promise<Record<strin
               </form>
             </Card>
             <Card title={`${data.customer.name}${data.customer.code ? ` (${data.customer.code})` : ""}`}>
-              <div className="mb-4 flex flex-wrap gap-2">
-                <Link href={`/print/statement/${data.customer.id}?${query()}`} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="statement-print">
-                  Print
-                </Link>
-                <a href={`/print/statement/${data.customer.id}/pdf?${query()}`} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="statement-pdf">
-                  Download PDF
-                </a>
-                {share ? (
-                  <WhatsAppShare
-                    size="sm"
-                    phone={share.phone}
-                    message={statementMessage({ company: session.tenantName, customer: data.customer.name, from: data.from, to: data.to, closing: data.statement.closing, currency: share.baseCurrency })}
-                    testId="statement-whatsapp"
-                  />
-                ) : null}
-              </div>
-              {mailSenderFromEnvironment() === null ? (
+              {whole ? (
+                <div className="mb-4 flex flex-wrap gap-2">
+                  <Link href={`/print/statement/${data.customer.id}?${query()}`} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="statement-print">
+                    Print
+                  </Link>
+                  <a href={`/print/statement/${data.customer.id}/pdf?${query()}`} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="statement-pdf">
+                    Download PDF
+                  </a>
+                  {share ? (
+                    <WhatsAppShare
+                      size="sm"
+                      phone={share.phone}
+                      message={statementMessage({ company: session.tenantName, customer: data.customer.name, from: data.from, to: data.to, closing: data.statement.closing, currency: share.baseCurrency })}
+                      testId="statement-whatsapp"
+                    />
+                  ) : null}
+                </div>
+              ) : (
+                <p className="mb-4 text-sm text-muted-foreground" data-testid="statement-part">
+                  You work in some branches only, so this shows those branches. The ledger to give to the customer is made by someone who works in every branch.
+                </p>
+              )}
+              {whole && mailSenderFromEnvironment() === null ? (
                 <p className="mb-4 text-sm text-muted-foreground" data-testid="email-not-set-up">
                   Email is not set up yet: the email service has not been chosen. Until it is, download the PDF and send it yourself.
                 </p>

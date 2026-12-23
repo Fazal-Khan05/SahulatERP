@@ -32,6 +32,7 @@ import { MODULE_INFO, can, type MemberRole, type ModuleState } from "@/modules/t
 import Decimal from "decimal.js";
 import { archivePartyAction, importPartiesAction, savePartyAction } from "./actions";
 import { ImportForm } from "./import-form";
+import { LedgerCard } from "../recovery/_parts/ledger-card";
 import { CustomerMoneyLinks } from "../recovery/_parts/money-back";
 
 // The screens for customers and for suppliers are the same screens; `kind` says which.
@@ -336,6 +337,7 @@ export async function PartyDetailScreen({ kind, params }: { kind: PartyKind; par
         }
       />
       <div className="flex max-w-3xl flex-col gap-5">
+        {kind === "customer" ? <LedgerCard session={session} customerId={found.id} /> : null}
         {manager && !archived ? (
           <Card title={`Change this ${one}`}>
             <PartyForm kind={kind} id={found.id} party={found.party} loadedAt={found.updatedAt} priceLists={await priceListChoices(session, kind)} />

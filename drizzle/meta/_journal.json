@@ -414,6 +414,13 @@
       "when": 1798037359083,
       "tag": "0058_sales_people",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798041773788,
+      "tag": "0059_delivery_receipts",
+      "breakpoints": true
     }
   ]
 }

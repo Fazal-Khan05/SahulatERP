@@ -3,20 +3,20 @@ import { getSessionUser, getTenantSession } from "@/lib/auth/session";
 import { UserError, logFailure } from "@/lib/errors";
 import { todayIso } from "@/lib/format";
 import { getCustomerStatement } from "@/modules/recovery/queries";
-import { readPeriod } from "@/modules/recovery/rules";
+import { readPeriod, seesWholeBalance } from "@/modules/recovery/rules";
 import { renderStatementPdf, statementFileName } from "@/modules/recovery/statement-pdf";
 import { getPdfLetterhead } from "@/modules/letterhead/queries";
-import { can } from "@/modules/tenant/rules";
 
 const notFound = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
 
-// The PDF of a customer statement, made fresh from the books. Only a signed-in member who works
-// or reads recovery gets it; anyone else, and a customer of another company, is not found.
+// The PDF of a customer's ledger, made fresh from the books. Only a signed-in member who sees all
+// that customers owe gets it (seesWholeBalance); anyone else, and a customer of another company,
+// is not found.
 export async function GET(request: NextRequest, { params }: RouteContext<"/print/statement/[id]/pdf">) {
   const { id } = await params;
   const user = await getSessionUser();
   const session = user ? await getTenantSession() : null;
-  if (!session || !session.modules.collections || !can(session.role, "recovery.read")) return notFound();
+  if (!session || !session.modules.collections || !seesWholeBalance(session)) return notFound();
   try {
     const period = readPeriod(Object.fromEntries(request.nextUrl.searchParams), todayIso(new Date()));
     const [data, { letterhead, pictures }] = await Promise.all([getCustomerStatement(session, id, period), getPdfLetterhead(session)]);

@@ -108,21 +108,25 @@ export async function CommissionsScreen() {
           {team.length === 0 ? (
             <Empty>The sales team has nobody in it yet.</Empty>
           ) : (
-            <div className="overflow-x-auto">
-              <table aria-label="Sales team" className="w-full min-w-[560px] text-left text-sm">
-                <thead className="border-b text-muted-foreground">
+            // Not in a box that scrolls sideways: that would cut off the names found under the last rows. On a phone each person is stacked instead.
+            <div>
+              <table aria-label="Sales team" className="w-full text-left text-sm max-md:block">
+                <thead className="border-b text-muted-foreground max-md:hidden">
                   <tr>
                     <th className="py-2 pr-4 font-medium">Salesperson</th>
                     <th className="py-2 pr-4 font-medium">Signs in as</th>
                     <th className="py-2 font-medium">Reports to</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
+                <tbody className="divide-y max-md:block">
                   {team.filter((member) => member.listed).map((member) => (
-                    <tr key={member.userId}>
-                      <td className="py-2 pr-4">{member.label}</td>
-                      <td className="py-2 pr-4">{member.role === null ? <span className="text-muted-foreground">Does not sign in</span> : ROLE_LABELS[member.role]}</td>
-                      <td className="py-2">{owner ? <ManagerForm member={member} team={team} /> : (team.find((m) => m.userId === member.managerUserId)?.label ?? "Nobody")}</td>
+                    <tr key={member.userId} className="max-md:flex max-md:flex-col max-md:py-2">
+                      <td className="py-2 pr-4 max-md:py-1">{member.label}</td>
+                      <td className="py-2 pr-4 max-md:hidden">{member.role === null ? <span className="text-muted-foreground">Does not sign in</span> : ROLE_LABELS[member.role]}</td>
+                      <td className="py-2 max-md:py-1">
+                        <span className="mb-1 block text-xs text-muted-foreground md:hidden">Reports to</span>
+                        {owner ? <ManagerForm member={member} team={team} /> : (team.find((m) => m.userId === member.managerUserId)?.label ?? "Nobody")}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

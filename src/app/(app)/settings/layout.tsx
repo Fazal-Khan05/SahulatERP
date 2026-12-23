@@ -31,6 +31,7 @@ async function Tabs() {
           <TabLink href="/settings/modules">Modules</TabLink>
         </>
       ) : null}
+      {can(role, "sales_team.read") ? <TabLink href="/settings/sales-team">Sales team</TabLink> : null}
       {can(role, "currency.read") ? <TabLink href="/settings/currencies">Currencies</TabLink> : null}
       {can(role, "tax.read") ? <TabLink href="/settings/tax">Tax</TabLink> : null}
       {can(role, "account.read") ? <TabLink href="/settings/accounts">Accounts</TabLink> : null}
@@ -39,7 +40,6 @@ async function Tabs() {
       {can(role, "period.read") ? <TabLink href="/settings/periods">Fiscal periods</TabLink> : null}
       <TabLink href="/settings/branches">Branches</TabLink>
       {can(role, "member.read") ? <TabLink href="/settings/members">Members</TabLink> : null}
-      {can(role, "sales_team.read") ? <TabLink href="/settings/sales-team">Sales team</TabLink> : null}
       {can(role, "file.read") ? <TabLink href="/settings/files">Files</TabLink> : null}
       {can(role, "audit.read") ? <TabLink href="/settings/activity">Activity</TabLink> : null}
       {can(role, "audit.read") ? <TabLink href="/settings/sign-ins">Sign-ins</TabLink> : null}

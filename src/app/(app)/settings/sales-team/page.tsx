@@ -51,7 +51,7 @@ async function SalesTeam({ searchParams }: { searchParams: Promise<Record<string
                 <Link href="/payroll/employees" className="font-semibold text-primary hover:underline">
                   employee list
                 </Link>{" "}
-                instead, and appears here by themselves.
+                instead, and then shows here too.
               </>
             ) : null}
           </p>

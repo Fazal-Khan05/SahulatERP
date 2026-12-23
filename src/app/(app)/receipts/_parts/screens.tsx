@@ -36,11 +36,12 @@ function Refused({ title }: { title: string }) {
   );
 }
 
-/** The two receipts screens, as a row of links above each of them. */
-function Sections({ current }: { current: "/receipts" | "/receipts/cheques" }) {
+/** The receipts screens, as a row of links above each of them. */
+export function Sections({ current }: { current: "/receipts" | "/receipts/cheques" | "/receipts/received" }) {
   const sections = [
     { href: "/receipts", label: "Receipts" },
     { href: "/receipts/cheques", label: "Cheques" },
+    { href: "/receipts/received", label: "Payments received" },
   ] as const;
   return (
     <nav aria-label="Receipts" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 border-b pb-2 text-sm">

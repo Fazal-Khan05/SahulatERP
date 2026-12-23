@@ -17,10 +17,12 @@ import { getCounterSaleOfInvoice } from "@/modules/counter-sales/queries";
 import { getCreditNoteFacts, getInvoiceReturns } from "@/modules/credit-notes/queries";
 import { getDocumentJournal, type Journal } from "@/modules/ledger/queries";
 import { listAllSales } from "@/modules/document-lists/queries";
-import { getCustomerCredit, getDeliveryRows, getLineDefaults, getOrderDelivery, getSalesDocument, listInvoicesOf, listOrdersToDeliver, listSalesDocuments, listSalesPeople, listSalesWarehouses, type SalesDocument } from "@/modules/sales/queries";
+import { getCustomerCredit, getDeliveryRows, getLineDefaults, getOrderDelivery, getSalesDocument, listInvoicesOf, listOrdersToDeliver, listSalesDocuments, listSalesWarehouses, type SalesDocument } from "@/modules/sales/queries";
 import { KIND_LABELS, KIND_PLURALS, creditRefusal, isEntryKind, isSalesKind, statusLabel, type CreditFacts, type EntryKind, type SalesKind, type SalesStatus } from "@/modules/sales/rules";
 import { listMoneyAccounts } from "@/modules/receipts/queries";
 import { getCompanySetup } from "@/modules/setup/queries";
+import { listSalesPeople } from "@/modules/sales-team/queries";
+import { canonicalId, namer, personLabel, type SalesPerson } from "@/modules/sales-team/rules";
 import { can } from "@/modules/tenant/rules";
 import { approveSalesAction, cancelDeliveryAction, cancelSalesAction, discardSalesAction, orderFromQuotationAction, releaseSalesAction, saveDeliveryAction, saveInvoiceAction, saveSalesAction, startDeliveryAction, startInvoiceAction } from "./actions";
 import { counterSaleAction } from "./counter-actions";
@@ -31,6 +33,7 @@ import { CustomerPdf } from "./customer-pdf";
 import { ShortOfStock } from "../../purchases/_parts/market-screens";
 import { DeliveryForm } from "./delivery-form";
 import { DocumentOutput } from "./output";
+import type { Choice } from "./picker";
 import { SalesForm } from "./sales-form";
 
 const NO_ACCESS = "Your role does not include sales documents.";
@@ -204,8 +207,34 @@ const creditForForm = (credit: CreditFacts | null) => (credit === null ? null : 
 async function formChoices(session: Session) {
   const [setup, warehouses, salesPeople] = await Promise.all([getCompanySetup(session), listSalesWarehouses(session), listSalesPeople(session)]);
   const taxed = setup?.salesTaxRegistered ?? false;
-  return { taxed, pricesIncludeTax: taxed && (setup?.pricesIncludeTax ?? false), warehouses: warehouses.map((w) => ({ id: w.id, name: w.name })), salesPeople: salesPeople.map((p) => ({ userId: p.userId, email: p.email })), team: salesPeople };
+  return {
+    taxed,
+    pricesIncludeTax: taxed && (setup?.pricesIncludeTax ?? false),
+    warehouses: warehouses.map((w) => ({ id: w.id, name: w.name })),
+    team: salesPeople,
+    salesPeople: salesPeople.filter((person) => person.offered).map(personChoice),
+    salesTeamHref: can(session.role, "sales_team.manage") ? "/settings/sales-team" : null,
+  };
 }
+
+const personChoice = (person: SalesPerson): Choice => ({ id: person.id, label: personLabel(person), code: person.code });
+
+/** A sale written by someone on the sales team is theirs unless they say otherwise; an owner says whose it is. */
+function ownChoice(session: Session, choices: { team: SalesPerson[]; salesPeople: Choice[] }): Choice | null {
+  if (session.role === "owner" || !choices.team.some((person) => person.id === session.userId && SELLS.includes(person.role))) return null;
+  const mine = canonicalId(choices.team, session.userId);
+  return choices.salesPeople.find((person) => person.id === mine) ?? null;
+}
+const SELLS: readonly (SalesPerson["role"])[] = ["sales_manager", "salesperson"];
+
+/** Whoever a draft is credited to, shown even when they can no longer be chosen: submitting then says so. */
+function savedChoice(team: SalesPerson[], id: string): Choice {
+  const person = team.find((one) => one.id === id);
+  return person ? personChoice(person) : { id, label: namer(team)(id) };
+}
+
+/** Whose sale it is: "E-012 Ali Raza", or each with their share for one written when a sale could be shared. */
+const sharesInWords = (document: SalesDocument, nameOf: (id: string) => string) => document.shares.map((share) => `${nameOf(share.userId)}${document.shares.length > 1 ? ` ${share.percent.toFixed()}%` : ""}`).join(", ");
 
 function NoWarehouse() {
   return <p className="text-muted-foreground">This company has no warehouse you can sell from yet. An owner adds one under Settings.</p>;
@@ -225,7 +254,7 @@ export async function NewSalesScreen({ searchParams }: { searchParams: Promise<{
   }
   const choices = await formChoices(session);
   // A sale written by someone on the sales team is theirs unless they say otherwise.
-  const mine = session.role !== "owner" && choices.team.some((person) => person.userId === session.userId);
+  const mine = ownChoice(session, choices);
   return (
     <>
       <p className="mb-2 text-sm">
@@ -245,9 +274,10 @@ export async function NewSalesScreen({ searchParams }: { searchParams: Promise<{
             pricesIncludeTax={choices.pricesIncludeTax}
             warehouses={choices.warehouses}
             salesPeople={choices.salesPeople}
+            salesTeamHref={choices.salesTeamHref}
             documentId={null}
             credit={null}
-            initial={{ date: todayIso(new Date()), validUntil: "", customer: null, warehouseId: choices.warehouses[0].id, customerReference: "", notes: "", furtherTaxExcluded: false, lines: [], shares: mine ? [{ userId: session.userId, percent: "100" }] : [] }}
+            initial={{ date: todayIso(new Date()), validUntil: "", customer: null, warehouseId: choices.warehouses[0].id, customerReference: "", notes: "", furtherTaxExcluded: false, lines: [], salesperson: mine, shared: null }}
           />
         </Card>
       )}
@@ -351,8 +381,7 @@ function LinesTable({ document, prices = true }: { document: SalesDocument; pric
 }
 
 /** `sales` is false for a reader outside the sales team: who sold it, and any credit approval, are then left out. */
-function Facts({ document, team, customerLink, sales = true }: { document: SalesDocument; team: { userId: string; email: string }[]; customerLink: boolean; sales?: boolean }) {
-  const person = (userId: string) => team.find((member) => member.userId === userId)?.email ?? "A former member";
+function Facts({ document, team, customerLink, sales = true }: { document: SalesDocument; team: SalesPerson[]; customerLink: boolean; sales?: boolean }) {
   return (
     <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
       <dt className="text-muted-foreground">Customer</dt>
@@ -404,8 +433,8 @@ function Facts({ document, team, customerLink, sales = true }: { document: Sales
       ) : null}
       {sales && document.shares.length > 0 ? (
         <>
-          <dt className="text-muted-foreground">Salespeople</dt>
-          <dd>{document.shares.map((share) => `${person(share.userId)}${document.shares.length > 1 ? ` ${share.percent.toFixed()}%` : ""}`).join(", ")}</dd>
+          <dt className="text-muted-foreground">{document.shares.length > 1 ? "Salespeople" : "Salesperson"}</dt>
+          <dd data-testid="document-salesperson">{sharesInWords(document, namer(team))}</dd>
         </>
       ) : null}
       {document.notes ? (
@@ -457,9 +486,10 @@ export async function CounterSaleScreen() {
             pricesIncludeTax={choices.pricesIncludeTax}
             warehouses={choices.warehouses}
             salesPeople={choices.salesPeople}
+            salesTeamHref={choices.salesTeamHref}
             documentId={null}
             credit={null}
-            initial={{ date: todayIso(new Date()), validUntil: "", customer: null, warehouseId: choices.warehouses[0].id, customerReference: "", notes: "", furtherTaxExcluded: false, lines: [], shares: [] }}
+            initial={{ date: todayIso(new Date()), validUntil: "", customer: null, warehouseId: choices.warehouses[0].id, customerReference: "", notes: "", furtherTaxExcluded: false, lines: [], salesperson: null, shared: null }}
           />
         </Card>
       )}
@@ -480,7 +510,7 @@ export async function NewInvoiceScreen() {
     );
   }
   const choices = await formChoices(session);
-  const mine = session.role !== "owner" && choices.team.some((person) => person.userId === session.userId);
+  const mine = ownChoice(session, choices);
   return (
     <>
       <p className="mb-2 text-sm">
@@ -503,9 +533,10 @@ export async function NewInvoiceScreen() {
             pricesIncludeTax={choices.pricesIncludeTax}
             warehouses={choices.warehouses}
             salesPeople={choices.salesPeople}
+            salesTeamHref={choices.salesTeamHref}
             documentId={null}
             credit={null}
-            initial={{ date: todayIso(new Date()), validUntil: "", customer: null, warehouseId: choices.warehouses[0].id, customerReference: "", notes: "", furtherTaxExcluded: false, lines: [], shares: mine ? [{ userId: session.userId, percent: "100" }] : [] }}
+            initial={{ date: todayIso(new Date()), validUntil: "", customer: null, warehouseId: choices.warehouses[0].id, customerReference: "", notes: "", furtherTaxExcluded: false, lines: [], salesperson: mine, shared: null }}
           />
         </Card>
       )}
@@ -592,6 +623,7 @@ export async function SalesDocumentScreen({ params, searchParams }: { params: Pr
               pricesIncludeTax={choices.pricesIncludeTax}
               warehouses={warehouses}
               salesPeople={choices.salesPeople}
+            salesTeamHref={choices.salesTeamHref}
               documentId={document.id}
               credit={creditForForm(credit)}
               refused={wasRefused ? (problem?.needsReason ? problem.message : `Saved as a draft, but not submitted. ${problem?.message ?? "Submit it again to see why."}`) : undefined}
@@ -616,7 +648,8 @@ export async function SalesDocumentScreen({ params, searchParams }: { params: Pr
                   listPrice: defaults[index]?.listPrice ?? null,
                   discountPercent: line.discountPercent === null ? "" : line.discountPercent.toFixed(),
                 })),
-                shares: document.shares.map((share) => ({ userId: share.userId, percent: share.percent.toFixed() })),
+                salesperson: document.shares.length === 1 ? savedChoice(choices.team, document.shares[0].userId) : null,
+                shared: document.shares.length > 1 ? sharesInWords(document, namer(choices.team)) : null,
               }}
             />
           </Card>

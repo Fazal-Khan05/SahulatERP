@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
 import { check, date, foreignKey, index, numeric, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { itemCategories } from "../items/schema";
-import { memberships, tenants } from "../tenant/schema";
+import { salesPeople } from "../sales-team/schema";
+import { tenants } from "../tenant/schema";
 
 // Commission plans and the sales hierarchy (Step 37). Plans and who reports to whom are kept
 // here; what a sale earns is worked out by app.commission_on_line (this step's migration) and
@@ -37,7 +38,7 @@ export const commissionPlans = pgTable(
   },
   (t) => [
     unique("commission_plans_tenant_id_id_key").on(t.tenantId, t.id),
-    foreignKey({ name: "commission_plans_user_fk", columns: [t.tenantId, t.userId], foreignColumns: [memberships.tenantId, memberships.userId] }),
+    foreignKey({ name: "commission_plans_user_fk", columns: [t.tenantId, t.userId], foreignColumns: [salesPeople.tenantId, salesPeople.id] }),
     index("commission_plans_lookup_idx").on(t.tenantId, t.userId, t.effectiveFrom),
     check("commission_plans_name_length", sql`char_length(btrim(${t.name})) between 2 and 100`),
     check("commission_plans_kind_known", sql`${t.kind} in ('flat', 'category', 'customer_class', 'per_unit', 'tiered')`),
@@ -114,8 +115,8 @@ export const salesHierarchy = pgTable(
   (t) => [
     unique("sales_hierarchy_tenant_id_id_key").on(t.tenantId, t.id),
     unique("sales_hierarchy_member_key").on(t.tenantId, t.userId),
-    foreignKey({ name: "sales_hierarchy_user_fk", columns: [t.tenantId, t.userId], foreignColumns: [memberships.tenantId, memberships.userId] }),
-    foreignKey({ name: "sales_hierarchy_manager_fk", columns: [t.tenantId, t.managerUserId], foreignColumns: [memberships.tenantId, memberships.userId] }),
+    foreignKey({ name: "sales_hierarchy_user_fk", columns: [t.tenantId, t.userId], foreignColumns: [salesPeople.tenantId, salesPeople.id] }),
+    foreignKey({ name: "sales_hierarchy_manager_fk", columns: [t.tenantId, t.managerUserId], foreignColumns: [salesPeople.tenantId, salesPeople.id] }),
     index("sales_hierarchy_manager_idx").on(t.tenantId, t.managerUserId),
     check("sales_hierarchy_not_own_manager", sql`${t.userId} <> ${t.managerUserId}`),
   ],

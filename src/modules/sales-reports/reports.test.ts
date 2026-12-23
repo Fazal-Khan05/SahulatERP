@@ -143,7 +143,7 @@ describe.skipIf(!hasDb)("sales reports", { timeout: 600_000 }, () => {
     const rows = shown(table);
     // Cost follows the shares too (owner 2,820 + 60% of 1,800 + 1,300 less 60% of 600). Owner: the unattributed 4,400 and the North invoice's 2,000 (the owner wrote them), 60% of 3,000, less 60% of the return.
     // Salesperson: 40% of 3,000 and all of 4,000, less 40% of the return.
-    expect(rows.slice(0, 3)).toEqual([`${as.owner.email} | 7600.00 | 4840.00 | 2760.00 | 36.3%`, `${as.salesperson.email} | 4800.00 | 3180.00 | 1620.00 | 33.8%`, "Total | 12400.00 | 8020.00 | 4380.00 | 35.3%"]);
+    expect(rows.slice(0, 3)).toEqual([expect.stringMatching(/^S-001 Owner \w+ \| 7600\.00 \| 4840\.00 \| 2760\.00 \| 36\.3%$/), expect.stringMatching(/^S-005 Salesperson \w+ \| 4800\.00 \| 3180\.00 \| 1620\.00 \| 33\.8%$/), "Total | 12400.00 | 8020.00 | 4380.00 | 35.3%"]);
     expect(rows.slice(3)).toEqual(["Sales in the books for the period | 12400.00 |  |  | ", "Difference | 0.00 |  |  | "]);
   });
 
@@ -162,10 +162,10 @@ describe.skipIf(!hasDb)("sales reports", { timeout: 600_000 }, () => {
     const table = await report(as.accountant, "sales-register");
     const numbered = shown(table).map((line) => line.replace(/(INV|CN)-\d{4}-\d{5}/, "$1-N"));
     expect(numbered).toEqual([
-      expect.stringMatching(/^05-11-2026 \| Invoice \S+ \| Khan Autos \| .*owner.* \| 4400\.00 \|  \| 4400\.00$/),
-      expect.stringMatching(/^10-11-2026 \| Invoice \S+ \| Bilal Traders \| .*owner.*, .*salesperson.* \| 3000\.00 \|  \| 3000\.00$/),
-      expect.stringMatching(/^12-11-2026 \| Invoice \S+ \| Khan Autos \| .*salesperson.* \| 4000\.00 \|  \| 4000\.00$/),
-      expect.stringMatching(/^15-11-2026 \| Invoice \S+ \| Bilal Traders \| .*owner.* \| 2000\.00 \|  \| 2000\.00$/),
+      expect.stringMatching(/^05-11-2026 \| Invoice \S+ \| Khan Autos \| S-001 Owner \w+ \| 4400\.00 \|  \| 4400\.00$/),
+      expect.stringMatching(/^10-11-2026 \| Invoice \S+ \| Bilal Traders \| S-001 Owner \w+, S-005 Salesperson \w+ \| 3000\.00 \|  \| 3000\.00$/),
+      expect.stringMatching(/^12-11-2026 \| Invoice \S+ \| Khan Autos \| S-005 Salesperson \w+ \| 4000\.00 \|  \| 4000\.00$/),
+      expect.stringMatching(/^15-11-2026 \| Invoice \S+ \| Bilal Traders \| S-001 Owner \w+ \| 2000\.00 \|  \| 2000\.00$/),
       expect.stringMatching(/^20-11-2026 \| Credit note \S+ \| Bilal Traders \| .* \| -1000\.00 \|  \| -1000\.00$/),
       "Total |  |  |  | 12400.00 | 0.00 | 12400.00",
       "Sales in the books for the period |  |  |  | 12400.00 |  | ",

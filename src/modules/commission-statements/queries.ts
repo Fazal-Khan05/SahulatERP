@@ -1,9 +1,11 @@
 import "server-only";
 import Decimal from "decimal.js";
 import { sql } from "drizzle-orm";
-import { isUuid, withTenant, type Tx } from "@/db";
+import { isUuid, withTenant } from "@/db";
 import { UserError } from "@/lib/errors";
 import { formatAmount } from "@/lib/money";
+import { selectSalesTeam } from "@/modules/sales-team/queries";
+import { canonicalId, namer } from "@/modules/sales-team/rules";
 import { can, type TenantContext } from "@/modules/tenant/rules";
 import { buildCommissionStatement, figuresByPerson, figuresOf, type CommissionStatement, type MovementType, type PersonFigures } from "./rules";
 
@@ -20,27 +22,16 @@ function requireStatements(ctx: TenantContext): void {
 
 export type Period = { from: string; to: string };
 
-/** The members' names: the active sales team, and the email of anyone whose statement the reader may see. */
-async function selectNames(tx: Tx, period: Period): Promise<Map<string, string>> {
-  const [team, readable] = await Promise.all([
-    tx.execute<{ user_id: string; email: string }>(sql`select user_id, email from app.sales_people()`),
-    tx.execute<{ user_id: string; email: string | null }>(sql`select distinct user_id, email from app.commission_statement_summary(${period.from}::date, ${period.to}::date)`),
-  ]);
-  const names = new Map(team.map((row) => [row.user_id, row.email]));
-  for (const row of readable) if (row.email && !names.has(row.user_id)) names.set(row.user_id, row.email);
-  return names;
-}
-
 export type StatementPerson = PersonFigures & { name: string };
 
 /**
  * The statements the reader may open for a period, each person's figures in short. `everyone`
  * is true for the owner, an accountant or the auditor; anyone else sees themself and their team.
  */
-export async function listStatements(ctx: TenantContext, period: Period): Promise<{ everyone: boolean; people: StatementPerson[] }> {
+export async function listStatements(ctx: TenantContext, period: Period): Promise<{ everyone: boolean; mine: string; people: StatementPerson[] }> {
   requireStatements(ctx);
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
-    const [scope, rows, names] = await Promise.all([
+    const [scope, rows, team] = await Promise.all([
       tx.execute<{ everyone: boolean; people: string[] | null }>(sql`select app.commission_statement_people() is null as everyone, app.commission_statement_people() as people`),
       tx.execute<{
         user_id: string;
@@ -48,9 +39,9 @@ export async function listStatements(ctx: TenantContext, period: Period): Promis
         type: MovementType;
         amount: string;
       }>(sql`select user_id, part, type, amount::text from app.commission_statement_summary(${period.from}::date, ${period.to}::date)`),
-      selectNames(tx, period),
+      selectSalesTeam(tx),
     ]);
-    const nameOf = (id: string) => names.get(id) ?? (id === ctx.userId ? ctx.email : "A former member");
+    const nameOf = namer(team);
     const figures = figuresByPerson(
       rows.map((row) => ({
         userId: row.user_id,
@@ -66,7 +57,8 @@ export async function listStatements(ctx: TenantContext, period: Period): Promis
       released: new Decimal(0),
       paid: new Decimal(0),
     };
-    for (const id of scope[0]?.people ?? [])
+    // A login given to someone who already sold without one is listed once, as that person.
+    for (const id of new Set((scope[0]?.people ?? []).map((person) => canonicalId(team, person))))
       if (!listed.has(id))
         figures.push({
           userId: id,
@@ -76,6 +68,7 @@ export async function listStatements(ctx: TenantContext, period: Period): Promis
         });
     return {
       everyone: scope[0]?.everyone ?? false,
+      mine: canonicalId(team, ctx.userId),
       people: figures.map((person) => ({ ...person, name: nameOf(person.userId) })).sort((a, b) => a.name.localeCompare(b.name)),
     };
   });
@@ -88,7 +81,7 @@ function codeOf(error: unknown): string | undefined {
 }
 
 export type CommissionStatementData = Period & {
-  person: { userId: string; name: string };
+  person: { userId: string; name: string; /** Whether it is the reader's own. */ own: boolean };
   statement: CommissionStatement;
 };
 
@@ -118,7 +111,7 @@ export async function getCommissionStatement(ctx: TenantContext, userId: string,
         select seq::text, movement_date::text, type, amount::text, source_type, source_id, source_number,
                invoice_id, invoice_number, customer_name, kind, seller_user_id, team_rate::text
         from app.commission_statement(${userId}::uuid, ${period.from}::date, ${period.to}::date)`),
-      selectNames(tx, period),
+      selectSalesTeam(tx),
     ]),
   ).catch((error: unknown) => {
     // The database refuses a person the reader may not see, or who is not in the company.
@@ -126,8 +119,8 @@ export async function getCommissionStatement(ctx: TenantContext, userId: string,
     throw error;
   });
   if (!read) return null;
-  const [rows, names] = read;
-  const nameOf = (id: string) => names.get(id) ?? (id === ctx.userId ? ctx.email : "A former member");
+  const [rows, team] = read;
+  const nameOf = namer(team);
   const opening = figuresOf(rows.filter((row) => row.source_type === "opening").map((row) => ({ type: row.type, amount: new Decimal(row.amount) })));
   const movements = rows
     .filter((row) => row.source_type !== "opening")
@@ -146,5 +139,5 @@ export async function getCommissionStatement(ctx: TenantContext, userId: string,
       sellerUserId: row.seller_user_id ?? userId,
       teamRate: row.team_rate === null ? null : new Decimal(row.team_rate),
     }));
-  return { ...period, person: { userId, name: nameOf(userId) }, statement: buildCommissionStatement(opening, movements, nameOf, formatAmount) };
+  return { ...period, person: { userId, name: nameOf(userId), own: canonicalId(team, ctx.userId) === userId }, statement: buildCommissionStatement(opening, movements, nameOf, formatAmount) };
 }

@@ -60,11 +60,12 @@ export async function deletePlanAction(id: string): Promise<FormState> {
   }
 }
 
-export async function setManagerAction(userId: string, _: FormState, formData: FormData): Promise<FormState> {
+/** Who someone reports to. The person comes bound to the action, or from the form for one not in the list yet. */
+export async function setManagerAction(userId: string | null, _: FormState, formData: FormData): Promise<FormState> {
   try {
     const session = await requireCommissions();
     const manager = formData.get("managerUserId");
-    await setManager(session, userId, typeof manager === "string" && manager !== "" ? manager : null);
+    await setManager(session, userId ?? String(formData.get("personId") ?? ""), typeof manager === "string" && manager !== "" ? manager : null);
     refresh();
     return { ok: true, message: "Saved." };
   } catch (error) {

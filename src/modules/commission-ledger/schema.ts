@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm";
 import { bigint, check, date, foreignKey, index, integer, numeric, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { accounts, journals } from "../ledger/schema";
 import { salesDocuments, salesLines } from "../sales/schema";
-import { memberships, tenants } from "../tenant/schema";
+import { salesPeople } from "../sales-team/schema";
+import { tenants } from "../tenant/schema";
 
 // What the sales team has earned in commission, and what has become of it. Commission plans
 // and who reports to whom are Step 37's (src/modules/commissions); this is what those plans
@@ -65,8 +66,8 @@ export const commissionAccruals = pgTable(
     unique("commission_accruals_line_earner_key").on(t.tenantId, t.lineId, t.userId, t.kind, t.sellerUserId),
     foreignKey({ name: "commission_accruals_line_fk", columns: [t.tenantId, t.invoiceId, t.lineId], foreignColumns: [salesLines.tenantId, salesLines.documentId, salesLines.id] }),
     foreignKey({ name: "commission_accruals_invoice_fk", columns: [t.tenantId, t.invoiceId], foreignColumns: [salesDocuments.tenantId, salesDocuments.id] }),
-    foreignKey({ name: "commission_accruals_user_fk", columns: [t.tenantId, t.userId], foreignColumns: [memberships.tenantId, memberships.userId] }),
-    foreignKey({ name: "commission_accruals_seller_fk", columns: [t.tenantId, t.sellerUserId], foreignColumns: [memberships.tenantId, memberships.userId] }),
+    foreignKey({ name: "commission_accruals_user_fk", columns: [t.tenantId, t.userId], foreignColumns: [salesPeople.tenantId, salesPeople.id] }),
+    foreignKey({ name: "commission_accruals_seller_fk", columns: [t.tenantId, t.sellerUserId], foreignColumns: [salesPeople.tenantId, salesPeople.id] }),
     index("commission_accruals_invoice_idx").on(t.tenantId, t.invoiceId),
     index("commission_accruals_user_idx").on(t.tenantId, t.userId, t.invoiceDate),
     check("commission_accruals_kind_known", sql`${t.kind} in ('own', 'team')`),
@@ -160,7 +161,7 @@ export const commissionPayments = pgTable(
   (t) => [
     unique("commission_payments_tenant_id_id_key").on(t.tenantId, t.id),
     unique("commission_payments_number_key").on(t.tenantId, t.number),
-    foreignKey({ name: "commission_payments_user_fk", columns: [t.tenantId, t.userId], foreignColumns: [memberships.tenantId, memberships.userId] }),
+    foreignKey({ name: "commission_payments_user_fk", columns: [t.tenantId, t.userId], foreignColumns: [salesPeople.tenantId, salesPeople.id] }),
     foreignKey({ name: "commission_payments_account_fk", columns: [t.tenantId, t.accountId], foreignColumns: [accounts.tenantId, accounts.id] }),
     foreignKey({ name: "commission_payments_journal_fk", columns: [t.tenantId, t.journalId], foreignColumns: [journals.tenantId, journals.id] }),
     index("commission_payments_user_idx").on(t.tenantId, t.userId, t.paymentDate),

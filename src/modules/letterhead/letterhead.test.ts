@@ -168,7 +168,7 @@ describe.skipIf(!hasDb)("what a company prints on its documents", () => {
     expect(statement.statement.closing.toFixed(2)).toBe("-600.00");
     const { view } = (await getSalesPdfProps(session(as.owner), fourth))!;
     expect(view.balance).toEqual({ previous: "700.00 CR", total: "600.00 CR" });
-    expect(view).toMatchObject({ contacts: ["0300 1111111"], salesperson: "Salesperson", bankDetails: "Sample Bank" });
+    expect(view).toMatchObject({ contacts: ["0300 1111111"], salesperson: "S-005 Salesperson", bankDetails: "Sample Bank" });
     expect(view.facts).toEqual([["Date", "15-11-2026"], ["Payment term", "30 days"], ["Due", "15-12-2026"], ["Customer code", "C-001"], ["Sales order", "SO-2627-00004"]]);
 
     // An invoice that comes to nothing still says what is owed.

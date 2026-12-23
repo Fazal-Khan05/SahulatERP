@@ -407,6 +407,13 @@
       "when": 1798036139419,
       "tag": "0057_invoice_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798037359083,
+      "tag": "0058_sales_people",
+      "breakpoints": true
     }
   ]
 }

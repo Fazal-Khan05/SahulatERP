@@ -3,7 +3,8 @@ import Decimal from "decimal.js";
 import { sql, type SQL } from "drizzle-orm";
 import { withTenant, type Tx } from "@/db";
 import { todayIso } from "@/lib/format";
-import { selectSalesPeople, type SalesPerson } from "@/modules/sales/queries";
+import { selectSalesTeam } from "@/modules/sales-team/queries";
+import { canonicalId, personLabel, worksElsewhere, type SalesPerson } from "@/modules/sales-team/rules";
 import { can, seesBranch, type TenantContext } from "@/modules/tenant/rules";
 import {
   LATE,
@@ -68,7 +69,9 @@ type BalanceRow = { customer_id: string; code: string | null; name: string; phon
  * Every customer with anything in the books by a day, with what they owed at its end. What is still
  * to pay on their invoices is read only where it is asked for: it is a pass of its own over them.
  */
-function askBalances(ctx: TenantContext, on: string, branchId: string | null, withUnpaid: boolean): SQL {
+function askBalances(ctx: TenantContext, on: string, branchId: string | null, withUnpaid: boolean, team: readonly SalesPerson[]): SQL {
+  // Someone from the accounts or the warehouse who wrote a sale is its salesperson only where one was credited to them.
+  const office = sql`${`{${team.filter(worksElsewhere).map((person) => person.id).join(",")}}`}::uuid[]`;
   const open = withUnpaid
     ? sql`select r.customer_id, sum(r.total - r.settled) as unpaid, coalesce(sum(r.total - r.settled) filter (where r.due_date < ${on}::date), 0) as late
       from app.receivables_open_as_at(${on}::date, ${branchId}::uuid) r where r.total > r.settled group by r.customer_id`
@@ -82,7 +85,11 @@ function askBalances(ctx: TenantContext, on: string, branchId: string | null, wi
       order by t.customer_id, t.is_primary desc, t.created_at),
     cities as materialized (${mainCities(ctx)})
     select c.id as customer_id, c.code, c.name, p.phone, y.city, h.receivable::text, h.advances::text,
-      coalesce(o.unpaid, 0)::text as unpaid, coalesce(o.late, 0)::text as late, h.paid_on::text, h.paid::text, h.salesperson_id
+      coalesce(o.unpaid, 0)::text as unpaid, coalesce(o.late, 0)::text as late, h.paid_on::text, h.paid::text,
+      case when h.salesperson_id <> all (${office}) or exists (
+        select 1 from public.sales_documents d join public.sales_line_salespeople s on s.tenant_id = d.tenant_id and s.document_id = d.id
+        where d.tenant_id = ${ctx.tenantId} and d.customer_id = h.customer_id and d.kind = 'invoice' and s.user_id = h.salesperson_id)
+      then h.salesperson_id end as salesperson_id
     from held h
     join public.customers c on c.tenant_id = ${ctx.tenantId} and c.id = h.customer_id
     left join open o on o.customer_id = h.customer_id
@@ -90,17 +97,19 @@ function askBalances(ctx: TenantContext, on: string, branchId: string | null, wi
     left join cities y on y.customer_id = h.customer_id`;
 }
 
-function balancesOf(rows: readonly BalanceRow[], people: readonly SalesPerson[]): CustomerBalance[] {
-  const names = new Map(people.map((person) => [person.userId, person.email]));
+/** By code and name, those a sale can be credited to today. */
+const offeredOf = (team: readonly SalesPerson[]) => team.filter((person) => person.offered).map((person) => ({ id: person.id, name: personLabel(person) }));
+
+function balancesOf(rows: readonly BalanceRow[], team: readonly SalesPerson[]): CustomerBalance[] {
+  const people = new Map(offeredOf(team).map((person) => [person.id, person]));
   return rows.map((row) => ({
     customerId: row.customer_id,
     code: row.code,
     name: row.name,
     phone: row.phone,
     city: row.city,
-    // A sale that names nobody carries whoever entered it, who may be an accountant; and a member may have
-    // left. Neither is a salesperson the customer has today.
-    person: row.salesperson_id !== null && names.has(row.salesperson_id) ? { id: row.salesperson_id, name: names.get(row.salesperson_id)! } : null,
+    // Whoever has left is not a salesperson the customer has today.
+    person: row.salesperson_id === null ? null : (people.get(canonicalId(team, row.salesperson_id)) ?? null),
     receivable: d(row.receivable),
     advances: d(row.advances),
     unpaid: d(row.unpaid),
@@ -178,7 +187,8 @@ export async function getBalanceSummary(ctx: TenantContext, asked: BalanceFilter
   const picked = picksCustomers(filter);
   const ofBranch = filter.branchId !== null || ctx.branchIds !== null;
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
-    const people = seesSalesPeople(ctx) ? await selectSalesPeople(tx) : [];
+    const team = seesSalesPeople(ctx) ? await selectSalesTeam(tx) : [];
+    const people = offeredOf(team);
     const about = await readTogether<{ cities: { city: string }; branch: { name: string }; ahead: { invoices: number; amount: string } }>(tx, {
       cities: sql`select distinct on (lower(y.city)) y.city from (${mainCities(ctx)}) y where y.city is not null order by lower(y.city), y.city desc`,
       branch: filter.branchId === null ? NOTHING : sql`select name from public.branches where tenant_id = ${ctx.tenantId} and id = ${filter.branchId}::uuid`,
@@ -186,16 +196,16 @@ export async function getBalanceSummary(ctx: TenantContext, asked: BalanceFilter
       ahead: picked || on !== todayIso(new Date()) ? NOTHING : sql`select invoices, amount::text from app.invoices_dated_after(${on}::date, ${filter.branchId}::uuid) where invoices > 0`,
     });
     const words = filterWords(filter, {
-      person: filter.personId === null ? null : (people.find((person) => person.userId === filter.personId)?.email ?? null),
+      person: filter.personId === null ? null : (people.find((person) => person.id === filter.personId)?.name ?? null),
       branch: about.branch[0]?.name ?? null,
       ownBranches: ctx.branchIds !== null,
     });
-    const offered = { cities: about.cities.map((row) => row.city), people: people.map((person) => ({ id: person.userId, name: person.email })) };
+    const offered = { cities: about.cities.map((row) => row.city), people };
 
     // Where customers are picked, they are read first, and what follows is asked of them alone. Otherwise
     // everything is one statement, with the books beside it for those who read them.
-    const balances = askBalances(ctx, on, filter.branchId, filter.view === "owing");
-    const chosen = picked ? pickCustomers(balancesOf((await readTogether<{ balances: BalanceRow }>(tx, { balances })).balances, people), filter) : null;
+    const balances = askBalances(ctx, on, filter.branchId, filter.view === "owing", team);
+    const chosen = picked ? pickCustomers(balancesOf((await readTogether<{ balances: BalanceRow }>(tx, { balances })).balances, team), filter) : null;
     const only = chosen === null ? sql`null::uuid[]` : sql`${`{${chosen.map((row) => row.customerId).join(",")}}`}::uuid[]`;
     const read = await readTogether<{ balances: BalanceRow; changes: ChangeRead; due: DueRow; books: BooksRow }>(tx, {
       // How the total changed is read by day, and needs no customer one by one.
@@ -204,7 +214,7 @@ export async function getBalanceSummary(ctx: TenantContext, asked: BalanceFilter
       due: filter.view === "due" ? askDue(filter, only) : NOTHING,
       books: can(ctx.role, "report.read") && !ofBranch && !picked ? askBooks(ctx, on) : NOTHING,
     });
-    const rows = chosen ?? balancesOf(read.balances, people);
+    const rows = chosen ?? balancesOf(read.balances, team);
     const told = {
       words,
       branch: ofBranch,

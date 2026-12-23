@@ -9,6 +9,7 @@ import { getEarned, listPayments, type Accrual } from "@/modules/commission-ledg
 import { owedBack, paidLine, payable, paymentOf, standingLabel, totalsOf } from "@/modules/commission-ledger/rules";
 import { formatIsoDate } from "@/modules/currencies/rules";
 import { listMoneyAccounts } from "@/modules/receipts/queries";
+import { getMyPersonId } from "@/modules/sales-team/queries";
 import { can } from "@/modules/tenant/rules";
 import { approveCommissionAction, payCommissionAction } from "./actions";
 
@@ -40,11 +41,12 @@ export async function EarnedScreen({ searchParams }: { searchParams: Promise<{ p
   const asked = typeof query.person === "string" ? query.person : null;
   // Someone who does not read everyone's sees their own, and their team's when they have one:
   // row-level security decides which people come back at all.
-  const person = everyone ? asked : (asked ?? session.userId);
+  const mine = await getMyPersonId(session);
+  const person = everyone ? asked : (asked ?? mine);
   const approver = can(session.role, "commission.approve");
   const payer = can(session.role, "commission.pay") && session.branchIds === null;
   const [earned, payments, accounts] = await Promise.all([getEarned(session, person), listPayments(session), payer && person ? listMoneyAccounts(session) : []]);
-  const team = everyone || earned.people.some((p) => p.userId !== session.userId);
+  const team = everyone || earned.people.some((p) => p.userId !== mine);
   const chosen = person ? earned.people.find((p) => p.userId === person) : undefined;
   const rows = person ? earned.accruals : [];
   const totals = totalsOf(rows);
@@ -62,7 +64,7 @@ export async function EarnedScreen({ searchParams }: { searchParams: Promise<{ p
       {/* Step 39: the statements, for a period, with their print and PDF. */}
       <p className="-mt-2 mb-4 flex flex-wrap gap-4 text-sm">
         {own && !everyone ? (
-          <Link href={`/commissions/statements/${session.userId}`} className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link href={`/commissions/statements/${mine}`} className="font-medium text-primary underline-offset-4 hover:underline">
             My statement
           </Link>
         ) : null}
@@ -71,7 +73,7 @@ export async function EarnedScreen({ searchParams }: { searchParams: Promise<{ p
             {everyone ? "Statements" : "My team's statements"}
           </Link>
         ) : null}
-        {person && person !== session.userId ? (
+        {person && person !== mine ? (
           <Link href={`/commissions/statements/${person}`} className="font-medium text-primary underline-offset-4 hover:underline">
             {chosen ? `${chosen.name}'s statement` : "This person's statement"}
           </Link>
@@ -121,7 +123,7 @@ export async function EarnedScreen({ searchParams }: { searchParams: Promise<{ p
         ) : null}
 
         {person ? (
-          <Card title={person === session.userId ? "What I have earned" : `What ${chosen?.name ?? "this person"} has earned`}>
+          <Card title={person === mine ? "What I have earned" : `What ${chosen?.name ?? "this person"} has earned`}>
             {rows.length === 0 ? (
               <Empty>Nothing yet.</Empty>
             ) : (

@@ -166,7 +166,7 @@ describe.skipIf(!hasDb)("commission statements", () => {
 
   it("is the movements for the period: each event once, in order, with what is owed after it", async () => {
     const data = (await getCommissionStatement(as.owner, people.ali, november))!;
-    expect(data.person.name).toBe("ali@statements.test");
+    expect(data.person.name).toBe("S-005 Ali");
     expect(figures(data.statement.opening)).toEqual(["200.00", "100.00", "100.00"]);
     expect(data.statement.lines.map((l) => [l.date, l.what, l.number, plain(l.earned), plain(l.released), plain(l.paid), plain(l.balance)])).toEqual([
       ["2026-11-04", `Released: the customer paid (${numbers.cheque})`, numbers.a, "0.00", "100.00", "0.00", "100.00"],
@@ -211,18 +211,18 @@ describe.skipIf(!hasDb)("commission statements", () => {
     const data = (await getCommissionStatement(imran, people.imran, november))!;
     expect(figures(data.statement.opening)).toEqual(["50.00", "25.00", "0.00"]);
     expect(data.statement.lines.map((l) => [l.what, l.number, l.teamMember, plain(l.earned), plain(l.released)])).toEqual([
-      [`Released: the customer paid (${numbers.cheque})`, numbers.a, "ali@statements.test", "0.00", "25.00"],
-      [`Release taken back: the customer's payment was undone (${numbers.cheque})`, numbers.a, "ali@statements.test", "0.00", "-25.00"],
-      [`Goods returned (${numbers.cn})`, numbers.a, "ali@statements.test", "-5.00", "0.00"],
-      ["Earned at the 0.5% team rate", numbers.b, "ali@statements.test", "50.00", "0.00"],
-      [`Released: the customer paid (${numbers.cashB})`, numbers.b, "ali@statements.test", "0.00", "50.00"],
+      [`Released: the customer paid (${numbers.cheque})`, numbers.a, "S-005 Ali", "0.00", "25.00"],
+      [`Release taken back: the customer's payment was undone (${numbers.cheque})`, numbers.a, "S-005 Ali", "0.00", "-25.00"],
+      [`Goods returned (${numbers.cn})`, numbers.a, "S-005 Ali", "-5.00", "0.00"],
+      ["Earned at the 0.5% team rate", numbers.b, "S-005 Ali", "50.00", "0.00"],
+      [`Released: the customer paid (${numbers.cashB})`, numbers.b, "S-005 Ali", "0.00", "50.00"],
     ]);
   });
 
   it("adds up, across everyone, to the books", async () => {
     const { everyone, people: all } = await listStatements(as.owner, { from: "2026-07-01", to: "2026-11-30" });
     expect(everyone).toBe(true);
-    expect(all.map((p) => p.name)).toEqual(["ali@statements.test", "imran@statements.test"]);
+    expect(all.map((p) => p.name)).toEqual(["S-004 Imran", "S-005 Ali"]);
     const earned = all.reduce((sum, p) => sum.plus(p.closing.earned), new Decimal(0));
     const paid = all.reduce((sum, p) => sum.plus(p.closing.paid), new Decimal(0));
     const balance = async (control: string) =>
@@ -245,12 +245,12 @@ describe.skipIf(!hasDb)("commission statements", () => {
     expect(await getCommissionStatement(seller("ali"), people.imran, november)).toBeNull();
     expect(await getCommissionStatement(seller("sana"), people.ali, november)).toBeNull();
     expect(await codeOf(seller("zara"), sql`select * from app.commission_statement(${people.ali}::uuid, '2026-11-01', '2026-11-30')`)).toBe("42501");
-    expect((await listStatements(seller("ali"), november)).people.map((p) => p.name)).toEqual(["ali@statements.test", "sana@statements.test"]);
-    expect((await listStatements(seller("zara"), november)).people.map((p) => p.name)).toEqual(["zara@statements.test"]);
+    expect((await listStatements(seller("ali"), november)).people.map((p) => p.name)).toEqual(["S-005 Ali", "S-006 Sana"]);
+    expect((await listStatements(seller("zara"), november)).people.map((p) => p.name)).toEqual(["S-007 Zara"]);
   });
 
   it("gives a manager everyone below them, at any depth, as the hierarchy stands", async () => {
-    expect((await listStatements(imran, november)).people.map((p) => p.name)).toEqual(["ali@statements.test", "imran@statements.test", "sana@statements.test"]);
+    expect((await listStatements(imran, november)).people.map((p) => p.name)).toEqual(["S-004 Imran", "S-005 Ali", "S-006 Sana"]);
     expect(await getCommissionStatement(imran, people.sana, november)).not.toBeNull();
     expect(await getCommissionStatement(imran, people.zara, november)).toBeNull();
     await setManager(as.owner, people.ali, null);

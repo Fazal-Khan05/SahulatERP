@@ -618,12 +618,12 @@ async function salesGroupedBefore(tx: Tx, tenantId: string, filter: SalesFilter,
             where not exists (select 1 from public.sales_line_salespeople o where o.tenant_id = ${tenantId} and o.line_id in (x.line_id, x.source_line_id))
           ) p
         )
-        select coalesce(max(sp.email), case when h.user_id is null then 'No salesperson' else 'A member who has left' end) as label,
+        select coalesce(max(sp.code || ' ' || sp.name), 'No salesperson') as label,
                null::text as detail, null::text as unit, null::text as quantity,
                round(sum(x.amount * h.share), 4)::text as amount, ${cost(sql`h.share`)} as cost
         from lines x
         join shares h on h.line_id = x.line_id ${costJoin}
-        left join app.sales_people() sp on sp.user_id = h.user_id
+        left join public.sales_people sp on sp.tenant_id = ${tenantId} and sp.id = h.user_id
         group by h.user_id`))];
       break;
   }
@@ -648,14 +648,14 @@ async function salesRegisterBefore(tx: Tx, tenantId: string, filter: SalesFilter
   const rows = await tx.execute<{ document_date: string; kind: "invoice" | "credit_note"; number: string; customer: string; salesperson: string; amount: string; tax: string; total: string }>(sql`
     select s.document_date::text, s.kind, s.number, s.buyer_name as customer,
       coalesce((
-        select string_agg(distinct sp.email, ', ' order by sp.email)
+        select string_agg(distinct sp.code || ' ' || sp.name, ', ' order by sp.code || ' ' || sp.name)
         from (
           select o.user_id from public.sales_line_salespeople o where o.tenant_id = s.tenant_id and o.document_id = s.id
           union select s.salesperson_id where s.salesperson_id is not null
           union select src.user_id from public.sales_line_salespeople src
                 where s.kind = 'credit_note' and src.tenant_id = s.tenant_id and src.document_id = s.source_document_id
         ) w
-        join app.sales_people() sp on sp.user_id = w.user_id), '') as salesperson,
+        join public.sales_people sp on sp.tenant_id = s.tenant_id and sp.id = w.user_id), '') as salesperson,
       ((case when s.kind = 'credit_note' then -1 else 1 end) * s.value_total * s.exchange_rate)::text as amount,
       ((case when s.kind = 'credit_note' then -1 else 1 end) * (s.total - s.value_total) * s.exchange_rate)::text as tax,
       ((case when s.kind = 'credit_note' then -1 else 1 end) * s.total * s.exchange_rate)::text as total

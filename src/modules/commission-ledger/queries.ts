@@ -3,6 +3,8 @@ import Decimal from "decimal.js";
 import { sql } from "drizzle-orm";
 import { isUuid, withTenant, type Tx } from "@/db";
 import { UserError } from "@/lib/errors";
+import { selectSalesTeam } from "@/modules/sales-team/queries";
+import { namer } from "@/modules/sales-team/rules";
 import { can, type TenantContext } from "@/modules/tenant/rules";
 import { totalsOf, type MovementType, type Totals } from "./rules";
 
@@ -107,12 +109,6 @@ export async function selectAccruals(tx: Tx, tenantId: string, filter: { userId?
 
 export type Person = { userId: string; name: string };
 
-/** The names of the active sales team. Everyone who reads commission may ask for them. */
-async function selectPeople(tx: Tx): Promise<Map<string, string>> {
-  const rows = await tx.execute<{ user_id: string; email: string }>(sql`select user_id, email from app.sales_people()`);
-  return new Map(rows.map((row) => [row.user_id, row.email]));
-}
-
 export type PersonTotals = Person & { totals: Totals; accruals: number };
 
 export type EarnedOverview = { people: PersonTotals[]; accruals: Accrual[]; more: boolean; names: Record<string, string> };
@@ -126,8 +122,8 @@ export async function getEarned(ctx: TenantContext, userId: string | null = null
   if (!can(ctx.role, "commission_earned.read") && !can(ctx.role, "commission_earned.own")) throw new UserError("Your role does not include commission.");
   const only = userId !== null && isUuid(userId) ? userId : null;
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
-    const [known, sums, accruals] = await Promise.all([
-      selectPeople(tx),
+    const [team, sums, accruals] = await Promise.all([
+      selectSalesTeam(tx),
       tx.execute<{ user_id: string; accruals: number; earned: string; released: string; paid: string; waiting: string; payable: string; approved: string; owed_back: string }>(sql`
         select a.user_id, count(*)::int as accruals, sum(a.earned)::text as earned, sum(a.released)::text as released, sum(a.paid)::text as paid,
                sum(greatest(a.earned - a.released, 0))::text as waiting, sum(greatest(a.released - a.paid, 0))::text as payable,
@@ -136,7 +132,7 @@ export async function getEarned(ctx: TenantContext, userId: string | null = null
         from commission_accruals a where a.tenant_id = ${ctx.tenantId}::uuid group by a.user_id`),
       selectAccruals(tx, ctx.tenantId, { userId: only }),
     ]);
-    const nameOf = (id: string) => known.get(id) ?? (id === ctx.userId ? ctx.email : "A former member");
+    const nameOf = namer(team);
     const people = sums
       .map((row) => ({
         userId: row.user_id,
@@ -160,11 +156,11 @@ export async function getInvoiceCommission(ctx: TenantContext, invoiceId: string
   return withTenant(ctx.userId, ctx.tenantId, async (tx) => {
     const accruals = await selectAccruals(tx, ctx.tenantId, { invoiceId });
     if (accruals.length === 0) return null;
-    const known = await selectPeople(tx);
+    const nameOf = namer(await selectSalesTeam(tx));
     const names: Record<string, string> = {};
     for (const row of accruals) {
-      names[row.userId] = known.get(row.userId) ?? "A former member";
-      names[row.sellerUserId] = known.get(row.sellerUserId) ?? "A former member";
+      names[row.userId] = nameOf(row.userId);
+      names[row.sellerUserId] = nameOf(row.sellerUserId);
     }
     return { accruals, totals: totalsOf(accruals), names };
   });
@@ -199,12 +195,12 @@ export async function listPayments(ctx: TenantContext): Promise<Payment[]> {
       where p.tenant_id = ${ctx.tenantId}::uuid
       order by p.payment_date desc, p.number desc
       limit 200`);
-    const known = await selectPeople(tx);
+    const nameOf = namer(await selectSalesTeam(tx));
     return rows.map((row) => ({
       id: row.id,
       number: row.number,
       userId: row.user_id,
-      name: known.get(row.user_id) ?? (row.user_id === ctx.userId ? ctx.email : "A former member"),
+      name: nameOf(row.user_id),
       date: row.payment_date,
       accountName: row.account_name,
       gross: d(row.gross),

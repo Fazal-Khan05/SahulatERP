@@ -14,7 +14,7 @@ import type { PriceSource } from "@/modules/prices/rules";
 import { companySetup } from "@/modules/setup/schema";
 import { selectSalesTaxTables } from "@/modules/tax/queries";
 import type { FurtherTaxReason, TaxCategoryKind } from "@/modules/tax/rules";
-import { can, type MemberRole, type TenantContext } from "@/modules/tenant/rules";
+import { can, type TenantContext } from "@/modules/tenant/rules";
 import { branches } from "@/modules/tenant/schema";
 import { warehouses } from "@/modules/warehouses/schema";
 import { selectMoveCosts, selectStockOnHand } from "@/modules/inventory/queries";
@@ -482,19 +482,6 @@ export async function getCustomerCredit(ctx: TenantContext, customerId: string, 
 }
 
 // ── What the form offers ────────────────────────────────────────────────────────────────────────
-
-export type SalesPerson = { userId: string; email: string; role: MemberRole };
-
-/** The members a sale can be credited to: active owners, sales managers and salespeople, by email. */
-export async function selectSalesPeople(tx: Tx): Promise<SalesPerson[]> {
-  const rows = await tx.execute<{ user_id: string; email: string; role: MemberRole }>(sql`select user_id, email, role from app.sales_people() order by email`);
-  return rows.map((row) => ({ userId: row.user_id, email: row.email, role: row.role }));
-}
-
-export async function listSalesPeople(ctx: TenantContext): Promise<SalesPerson[]> {
-  requireSalesAccess(ctx);
-  return withTenant(ctx.userId, ctx.tenantId, (tx) => selectSalesPeople(tx));
-}
 
 export type Choice = { id: string; label: string; sub?: string };
 

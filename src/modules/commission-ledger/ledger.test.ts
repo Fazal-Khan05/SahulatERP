@@ -404,8 +404,8 @@ describe.skipIf(!hasDb)("commission earned, released, taken back and paid", { ti
     expect(await standing(invoice)).toEqual(["tara own on 10000: 200 / 200 / 0"]);
     const payments = await listPayments(as.auditor);
     expect(payments.map((p) => `${p.number} ${p.name} ${p.date} ${n(p.gross.toFixed(4))} ${n(p.recovered.toFixed(4))} ${n(p.amount.toFixed(4))}`)).toEqual([
-      "CP-2627-00002 tara@ledger.test 2026-10-23 400 200 200",
-      "CP-2627-00001 tara@ledger.test 2026-10-20 200 0 200",
+      "CP-2627-00002 S-011 Tara 2026-10-23 400 200 200",
+      "CP-2627-00001 S-011 Tara 2026-10-20 200 0 200",
     ]);
     await booksAgree();
   });
@@ -499,7 +499,7 @@ describe.skipIf(!hasDb)("commission earned, released, taken back and paid", { ti
     // The cheque bounces: half of each release goes back, and 100 is owed back between them.
     await bounceCheque(taxed, cheque, { date: "2026-10-10", reason: "Insufficient funds" });
     expect(await standing(invoice)).toEqual(["t1 own on 6000: 120 / 60 / 120", "t2 own on 4000: 80 / 40 / 80"]);
-    expect((await getEarned(taxed)).people.map((p) => `${p.name} ${p.totals.owedBack.toFixed(2)}`)).toEqual(["t1@ledger.test 60.00", "t2@ledger.test 40.00"]);
+    expect((await getEarned(taxed)).people.map((p) => `${p.name} ${p.totals.owedBack.toFixed(2)}`)).toEqual(["S-002 T1 60.00", "S-003 T2 40.00"]);
     // Their next sale, paid for and approved, pays for it: 120 less 60, and 80 less 40.
     const next = await sell("2026-10-11", { quantity: "100", shares }, taxed);
     await cashIn("2026-10-11", [[next, "11800"]], taxed);
@@ -664,14 +664,14 @@ describe.skipIf(!hasDb)("commission earned, released, taken back and paid", { ti
     expect(await count(seller("hamza"))).toBe(own.n);
     // A manager reads their own and that of everyone below them: the sales manager's share of Mina's sale, and Mina's own.
     expect(await count(as.sales_manager)).toBe(2);
-    expect((await getEarned(as.sales_manager)).people.map((p) => p.name)).toEqual(["mina@ledger.test", as.sales_manager.email].sort());
+    expect((await getEarned(as.sales_manager)).people.map((p) => p.name)).toEqual([expect.stringMatching(/^S-004 Sales Manager /), "S-010 Mina"]);
     // Mina reads her own, not her manager's.
     expect(await count(seller("mina"))).toBe(1);
     expect((await withTenant(people.mina, tenantA, (tx) => tx.execute(sql`select app.commission_team() as team`)))[0].team).toEqual([people.mina]);
     expect([await count(as.warehouse_manager), await count(as.recovery_officer), await count(scoped)]).toEqual([0, 0, 0]);
     expect((await withTenant(ownerT, tenantT, (tx) => tx.execute(sql`select 1 from commission_accruals where tenant_id = ${tenantA}::uuid`))).length).toBe(0);
     const earned = await getEarned(seller("hamza"));
-    expect(earned.people.map((p) => p.name)).toEqual(["hamza@ledger.test"]);
+    expect(earned.people.map((p) => p.name)).toEqual([expect.stringMatching(/^S-\d+ Hamza$/)]);
     await expect(getEarned(as.warehouse_manager)).rejects.toThrow("Your role does not include commission.");
     expect((await getInvoiceCommission(as.auditor, mine.invoice_id))!.accruals.map((a) => `${a.invoiceNumber} ${a.itemCode} ${a.kind}`)).toEqual(["SI-2627-00001 LT-1 own"]);
     expect((await listMovements(seller("hamza"), [mine.id])).map((m) => m.type)).toEqual(["accrued", "released", "released", "release_reversed", "released"]);

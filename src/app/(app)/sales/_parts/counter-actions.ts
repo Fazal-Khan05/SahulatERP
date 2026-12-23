@@ -4,6 +4,7 @@ import { requireTenant } from "@/lib/auth/session";
 import { UserError, logFailure } from "@/lib/errors";
 import { postCounterSale } from "@/modules/counter-sales/commands";
 import type { SalesFormState } from "./actions";
+import { salespersonFrom } from "./salesperson-field";
 
 // Step 22. The company always comes from the verified session, never from the form.
 
@@ -17,8 +18,6 @@ export async function counterSaleAction(_: SalesFormState, formData: FormData): 
     const quantities = formData.getAll("quantity");
     const unitPrices = formData.getAll("unitPrice");
     const discounts = formData.getAll("discountPercent");
-    const shareUsers = formData.getAll("shareUserId");
-    const sharePercents = formData.getAll("sharePercent");
     const sale = await postCounterSale(session, {
       date: formData.get("date"),
       warehouseId: formData.get("warehouseId"),
@@ -27,7 +26,7 @@ export async function counterSaleAction(_: SalesFormState, formData: FormData): 
       notes: formData.get("notes"),
       furtherTaxExcluded: formData.get("furtherTaxExcluded"),
       lines: itemIds.map((itemId, index) => ({ itemId, unitId: unitIds[index], quantity: quantities[index], unitPrice: unitPrices[index], discountPercent: discounts[index] })),
-      shares: shareUsers.map((userId, index) => ({ userId, percent: sharePercents[index] })),
+      ...salespersonFrom(formData),
       method: formData.get("method"),
       accountId: formData.get("accountId"),
       reference: formData.get("reference"),

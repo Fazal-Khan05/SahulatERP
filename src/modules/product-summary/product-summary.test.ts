@@ -181,12 +181,14 @@ describe.skipIf(!hasDb)("product summary", { timeout: 600_000 }, () => {
   });
 
   it("names who bought each time, how, and who sold it", async () => {
+    // By code and name: the login's own words before the @, as nobody here is on the employee list.
+    const named = (role: "owner" | "salesperson") => `${role === "owner" ? "S-001 Owner" : "S-005 Salesperson"} ${userIds[role].slice(0, 4).replace(/[a-z]/, (letter, at: number) => (at === 0 ? letter.toUpperCase() : letter))}`;
     const found = await summary(as.owner);
     expect(shown(buyersTable(found, "page"))).toEqual([
       expect.stringMatching(/^21-11-2026 \| CN \| Bilal Ahmed \| Return \(counter sale\) \| -1 \| 20\.00 \| -20\.00 \| /),
-      `20-11-2026 | CN | Khan Traders | Return (bulk order) | -24 | 20.00 | -480.00 | ${as.salesperson.email}`,
-      `12-11-2026 | SI | City Stationers | Bulk order | 10 | 18.00 | 180.00 | ${as.owner.email}`,
-      `10-11-2026 | SI | bilal ahmed | Counter sale | 2 | 20.00 | 40.00 | ${as.owner.email}`,
+      `20-11-2026 | CN | Khan Traders | Return (bulk order) | -24 | 20.00 | -480.00 | ${named("salesperson")}`,
+      `12-11-2026 | SI | City Stationers | Bulk order | 10 | 18.00 | 180.00 | ${named("owner")}`,
+      `10-11-2026 | SI | bilal ahmed | Counter sale | 2 | 20.00 | 40.00 | ${named("owner")}`,
       expect.stringMatching(/^05-11-2026 \| SI \| Khan Traders \| Bulk order \| 48 \| 20\.00 \| 960\.00 \| /),
       expect.stringMatching(/^05-11-2026 \| SI \| Bilal Ahmed \| Counter sale \| 3 \| 20\.00 \| 60\.00 \| /),
       "Total |  |  |  | 38 |  | 740.00 | ",

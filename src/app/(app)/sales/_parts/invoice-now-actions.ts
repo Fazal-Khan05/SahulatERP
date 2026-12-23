@@ -6,6 +6,7 @@ import { makeInvoiceNow } from "@/modules/direct-invoices/commands";
 import { nextPage } from "@/modules/direct-invoices/rules";
 import { NeedsReason } from "@/modules/sales/commands";
 import type { SalesFormState } from "./actions";
+import { salespersonFrom } from "./salesperson-field";
 
 // One-step "New invoice" (batch A). The company always comes from the verified session, never from the form.
 
@@ -19,8 +20,6 @@ export async function invoiceNowAction(_: SalesFormState, formData: FormData): P
     const quantities = formData.getAll("quantity");
     const unitPrices = formData.getAll("unitPrice");
     const discounts = formData.getAll("discountPercent");
-    const shareUsers = formData.getAll("shareUserId");
-    const sharePercents = formData.getAll("sharePercent");
     const outcome = await makeInvoiceNow(session, {
       date: formData.get("date"),
       customerId: formData.get("customerId"),
@@ -29,7 +28,7 @@ export async function invoiceNowAction(_: SalesFormState, formData: FormData): P
       notes: formData.get("notes"),
       furtherTaxExcluded: formData.get("furtherTaxExcluded"),
       lines: itemIds.map((itemId, index) => ({ itemId, unitId: unitIds[index], quantity: quantities[index], unitPrice: unitPrices[index], discountPercent: discounts[index] })),
-      shares: shareUsers.map((userId, index) => ({ userId, percent: sharePercents[index] })),
+      ...salespersonFrom(formData),
       reason: formData.get("reason"),
     });
     return { location: nextPage(outcome) };

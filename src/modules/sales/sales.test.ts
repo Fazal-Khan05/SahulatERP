@@ -18,7 +18,8 @@ import type { TenantContext } from "@/modules/tenant/rules";
 import { adminSql, deleteTenants, hasAdminDb, type AdminSql } from "../../../tests/support/admin-db";
 import { enterSql } from "../../../tests/support/identity";
 import { NeedsReason, cancelSalesDocument, discardSalesDraft, orderFromQuotation, releaseSalesHold, saveSalesDraft, submitSalesDocument } from "./commands";
-import { getCustomerCredit, getLineDefaults, getSalesDocument, listOrdersOnHold, listSalesDocuments, listSalesPeople, searchItems } from "./queries";
+import { getCustomerCredit, getLineDefaults, getSalesDocument, listOrdersOnHold, listSalesDocuments, searchItems } from "./queries";
+import { listSalesPeople } from "@/modules/sales-team/queries";
 import type { RawDocument } from "./rules";
 import { salesDocuments, salesLineSalespeople, salesLines } from "./schema";
 import { customers } from "@/modules/parties/schema";
@@ -250,7 +251,7 @@ describe.skipIf(!hasDb)("quotations and sales orders", () => {
     expect(await getSalesDocument(as.salesperson, shared.id)).toBeNull();
 
     // A salesperson cannot give away a sale someone else wrote for them: it would leave their own sight.
-    await expect(saveSalesDraft(second, shared.id, order(city, [line(pad, "4")], { shares: [{ userId: userIds.salesperson, percent: "100" }] }))).rejects.toThrow("this sale was written for you by someone else, so the largest share stays yours");
+    await expect(saveSalesDraft(second, shared.id, order(city, [line(pad, "4")], { shares: [{ userId: userIds.salesperson, percent: "100" }] }))).rejects.toThrow("this sale was written for you by someone else, so it stays yours");
 
     // Another company sees none of it and cannot write into it.
     expect(await getSalesDocument(otherOwner, mine.id)).toBeNull();
@@ -260,11 +261,11 @@ describe.skipIf(!hasDb)("quotations and sales orders", () => {
   });
 
   it("splits a sale between salespeople in shares that come to 100", async () => {
-    expect((await listSalesPeople(as.salesperson)).map((p) => p.role).sort()).toEqual(["owner", "sales_manager", "sales_manager", "salesperson", "salesperson"]);
+    expect((await listSalesPeople(as.salesperson)).filter((p) => p.offered).map((p) => p.role).sort()).toEqual(["owner", "sales_manager", "sales_manager", "salesperson", "salesperson"]);
     await expect(listSalesPeople(as.warehouse_manager)).rejects.toThrow("Your role does not include sales documents.");
     const shares = (a: string, b: string) => [{ userId: userIds.salesperson, percent: a }, { userId: seller2, percent: b }];
     await expect(saveSalesDraft(as.sales_manager, null, order(city, [line(pad, "1")], { shares: shares("60", "30") }))).rejects.toThrow("Salespeople: the shares come to 90%, not 100%.");
-    await expect(saveSalesDraft(as.sales_manager, null, order(city, [line(pad, "1")], { shares: [{ userId: userIds.accountant, percent: "100" }] }))).rejects.toThrow("Salespeople: choose an active owner, sales manager or salesperson of this company.");
+    await expect(saveSalesDraft(as.sales_manager, null, order(city, [line(pad, "1")], { shares: [{ userId: userIds.accountant, percent: "100" }] }))).rejects.toThrow(/^Salesperson: S-\d+ Accountant .* is not offered for new sales/);
     const { id } = await saveSalesDraft(as.sales_manager, null, order(city, [line(pad, "1"), line(pad, "2")], { shares: shares("40", "60") }));
     const draft = await getSalesDocument(as.sales_manager, id);
     expect(draft!.shares.map((s) => `${s.userId === seller2 ? "second" : "first"} ${s.percent.toFixed()}`)).toEqual(["second 60", "first 40"]);
@@ -457,7 +458,7 @@ describe.skipIf(!hasDb)("quotations and sales orders", () => {
     // A share that belonged to someone who has since left the sales team stops the submit.
     await saveSalesDraft(as.sales_manager, other.id, order(city, [line(pad, "1")], { shares: [{ userId: seller2, percent: "100" }] }));
     await admin`update public.memberships set active = false where tenant_id = ${tenantA} and user_id = ${seller2}`;
-    await expect(submitSalesDocument(as.sales_manager, other.id)).rejects.toThrow("Salespeople: choose an active owner, sales manager or salesperson of this company.");
+    await expect(submitSalesDocument(as.sales_manager, other.id)).rejects.toThrow(/^Salesperson: S-\d+ .* is not offered for new sales/);
     expect(await codeOf(() => withTenant(userIds.sales_manager, tenantA, (tx) => tx.update(salesDocuments).set({ status: "submitted", submittedBy: userIds.sales_manager, updatedBy: userIds.sales_manager }).where(and(eq(salesDocuments.tenantId, tenantA), eq(salesDocuments.id, other.id)))))).toBe("SE052");
     await admin`update public.memberships set active = true where tenant_id = ${tenantA} and user_id = ${seller2}`;
     await discardSalesDraft(as.sales_manager, other.id);

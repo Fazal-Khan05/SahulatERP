@@ -35,8 +35,8 @@ picked; the page, the file and the printed page then say what the totals are for
   overdue part is never more than what they owe. "What is due" and Overdue customers show the
   invoices as they stand, so their overdue total can be higher; the page says by how much.
 - **An invoice due today is not overdue** until tomorrow.
-- **The salesperson** is the one on the customer's latest invoice, if that person is in the sales
-  team today. A sale an accountant entered with nobody named counts as "No salesperson".
+- **The salesperson** is the one on the customer's latest invoice, by code and name, if a new sale
+  can be credited to that person today. A sale an accountant entered with nobody named counts as "No salesperson".
 - **The recovery officer does not see salespeople here**, since their role does not show the sales
   team anywhere else.
 - **With a branch picked** (or for a member kept to some branches), the figures are that branch's
@@ -48,9 +48,6 @@ picked; the page, the file and the printed page then say what the totals are for
 
 ## Left for later
 
-- The salesperson's name comes from `selectSalesPeople()`. When it gives an employee's code and name
-  in place of the login email, `balancesOf`, `offered.people` and the filter's own words in
-  `balance-queries.ts` are the three places to use it.
 - `e2e/recovery.spec.ts` can fail at "Post invoice" on a fast machine: it types the order's date
   before the page is ready, the date goes back to today, and an invoice dated before its order is
   refused. Filling the date after the customer and the item, as `e2e/balance-summary.spec.ts` does,

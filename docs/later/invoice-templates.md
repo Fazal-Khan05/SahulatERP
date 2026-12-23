@@ -34,7 +34,8 @@ in `docs/later/invoice-templates/`.
 2. A customer who has paid ahead shows "700.00 CR".
 3. Bank details and terms print on invoices, orders and quotations, not on delivery notes or credit
    notes. Delivery notes keep their "delivered by" and "received by" lines.
-4. The salesperson prints by employee name, or from their email address when they are not an employee.
+4. The salesperson prints by code and name ("E-012 Ali Raza"), with or without a login. A sale an
+   accountant entered with nobody credited prints no salesperson.
 5. Classic drops Percent and Net rate on a document with sales tax and no discount, to make room.
 6. Statements of a company on Receipt print on A4 with the Plain letterhead.
 7. "SahulatERP" moved from the top of sales documents to the small line at the foot.

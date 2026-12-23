@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { adminSql, type AdminSql } from "../tests/support/admin-db";
-import { createUser, hasE2EEnv, type TestUser } from "./support/admin";
+import { createUser, hasE2EEnv, salespersonLabel, type TestUser } from "./support/admin";
 import { createCompany, signIn, test } from "./support/ui";
 
 // Step 37 on screen: the owner sets up a default plan and a plan of a salesperson's own, is
@@ -16,6 +16,7 @@ let owner: TestUser;
 let seller: TestUser;
 let manager: TestUser;
 let accountant: TestUser;
+let managerLabel: string;
 
 test.beforeAll(async () => {
   sql = adminSql();
@@ -42,6 +43,9 @@ test("the owner sets up a default plan and a salesperson's own, and the sales hi
     (${tenantId}, ${manager.id}, ${manager.email}, 'sales_manager', ${owner.id}),
     (${tenantId}, ${accountant.id}, ${accountant.email}, 'accountant', ${owner.id})`;
 
+  const sellerLabel = await salespersonLabel(sql, tenantId, seller.id);
+  managerLabel = await salespersonLabel(sql, tenantId, manager.id);
+
   // A new company finishes setup with Commissions off; the owner switches it on.
   await sql`insert into public.modules_enabled (tenant_id, module, enabled, created_by, updated_by) values (${tenantId}, 'commissions', true, ${owner.id}, ${owner.id})
     on conflict (tenant_id, module) do update set enabled = true`;
@@ -64,7 +68,9 @@ test("the owner sets up a default plan and a salesperson's own, and the sales hi
   // The salesperson's own plan: slabs on the month's sales.
   await page.getByRole("link", { name: "New plan" }).click();
   await page.getByLabel("Name of the plan").fill("Slabs for the seller");
-  await page.getByLabel("Who it is for").selectOption({ label: seller.email });
+  // Found by any part of the code or the name.
+  await page.getByRole("combobox", { name: "Who it is for" }).fill("seller");
+  await page.getByRole("option", { name: sellerLabel }).click();
   await page.getByLabel("From").fill("2026-07-01");
   await page.getByLabel("How it pays").selectOption({ label: "Slabs on the month's sales" });
   await page.getByLabel("Slab 1 starts at").fill("0");
@@ -87,15 +93,16 @@ test("the owner sets up a default plan and a salesperson's own, and the sales hi
   // The seller reports to the manager; the manager reporting to the seller would be a circle.
   await page.goto("/commissions");
   const team = shown(page.getByRole("table", { name: "Sales team" }));
-  // Every row's list names everyone, so each row is found by its own list's label.
-  const sellerChoice = team.getByLabel(`Who ${seller.email} reports to`);
-  await sellerChoice.selectOption({ label: manager.email });
-  const sellerRow = team.locator("tbody tr").filter({ has: page.getByLabel(`Who ${seller.email} reports to`) });
+  const sellerChoice = team.getByRole("combobox", { name: `Who ${sellerLabel} reports to` });
+  await sellerChoice.fill(managerLabel);
+  await sellerChoice.press("Enter");
+  const sellerRow = team.locator("tbody tr").filter({ has: page.getByRole("combobox", { name: `Who ${sellerLabel} reports to` }) });
   await sellerRow.getByRole("button", { name: "Save" }).click();
   await expect(sellerRow.getByRole("status")).toHaveText("Saved.");
-  const managerChoice = team.getByLabel(`Who ${manager.email} reports to`);
-  await managerChoice.selectOption({ label: seller.email });
-  const managerRow = team.locator("tbody tr").filter({ has: page.getByLabel(`Who ${manager.email} reports to`) });
+  const managerChoice = team.getByRole("combobox", { name: `Who ${managerLabel} reports to` });
+  await managerChoice.fill(sellerLabel);
+  await managerChoice.press("Enter");
+  const managerRow = team.locator("tbody tr").filter({ has: page.getByRole("combobox", { name: `Who ${managerLabel} reports to` }) });
   await managerRow.getByRole("button", { name: "Save" }).click();
   await expect(managerRow.getByRole("alert")).toHaveText("The sales hierarchy cannot contain a cycle.");
   const [link] = await sql<{ manager_user_id: string }[]>`select manager_user_id from public.sales_hierarchy where tenant_id = ${tenantId} and user_id = ${seller.id}`;
@@ -108,7 +115,7 @@ test("the accountant reads the plans from Reports and cannot change them", async
   await page.getByRole("list", { name: "Commissions" }).getByRole("link", { name: "Commission plans" }).click();
   await expect(plans(page)).toHaveCount(2);
   await expect(page.getByRole("link", { name: "New plan" })).toHaveCount(0);
-  await expect(shown(page.getByRole("table", { name: "Sales team" }))).toContainText(manager.email);
+  await expect(shown(page.getByRole("table", { name: "Sales team" }))).toContainText(managerLabel);
   await expect(shown(page.getByRole("table", { name: "Sales team" })).getByRole("button")).toHaveCount(0);
   await page.goto("/commissions/plans/new");
   await expect(page.getByText("Only the owner can set up commission plans.")).toBeVisible();

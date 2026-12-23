@@ -9,6 +9,8 @@ import { periodRefusal } from "@/modules/numbering/rules";
 import { selectStockOnHand } from "@/modules/inventory/queries";
 import { isIsoDate } from "@/modules/currencies/rules";
 import { can, seesBranch, type TenantContext } from "@/modules/tenant/rules";
+import { selectSalesTeam } from "@/modules/sales-team/queries";
+import { canonicalId, personLabel } from "@/modules/sales-team/rules";
 import { warehouses } from "@/modules/warehouses/schema";
 import {
   asDraftLine,
@@ -20,7 +22,6 @@ import {
   selectOrderLinesToDeliver,
   selectSalesCustomer,
   selectSalesDocument,
-  selectSalesPeople,
   selectTaxContext,
   selectTaxFlags,
   type SalesCustomer,
@@ -116,10 +117,19 @@ async function workOut(
 
 async function requireSalesPeople(tx: Tx, shares: readonly Share[]): Promise<void> {
   if (shares.length === 0) return;
-  const team = await selectSalesPeople(tx);
+  const team = await selectSalesTeam(tx);
   for (const share of shares) {
-    if (!team.some((person) => person.userId === share.userId)) throw new UserError("Salespeople: choose an active owner, sales manager or salesperson of this company.");
+    const person = team.find((one) => one.id === share.userId);
+    if (!person) throw new UserError("Salesperson: choose someone from the sales team or the employee list.");
+    if (!person.offered) throw new UserError(`Salesperson: ${personLabel(person)} ${person.hasLeft ? "has left" : "is not offered for new sales"}. Choose someone else.`);
   }
+}
+
+/** A quotation's salespeople, for the order made from it: nobody when one of them has since left, for whoever checks the draft to choose. */
+async function stillOffered(tx: Tx, shares: Share[]): Promise<Share[]> {
+  if (shares.length === 0) return shares;
+  const team = await selectSalesTeam(tx);
+  return shares.every((share) => team.some((person) => person.id === share.userId && person.offered)) ? shares : [];
 }
 
 async function writeLines(tx: Tx, ctx: TenantContext, documentId: string, lines: readonly (PricedLine & { sourceLineId?: string })[], shares: readonly Share[]): Promise<void> {
@@ -224,16 +234,18 @@ export async function saveSalesDraft(ctx: TenantContext, id: unknown, raw: RawDo
 }
 
 /** The work of saveSalesDraft, in the caller's transaction. A counter sale (Step 22) writes its order with it. */
-export async function saveSalesDraftIn(tx: Tx, ctx: TenantContext, id: unknown, draft: Draft, loadedAt?: unknown): Promise<{ id: string; updatedAt: Date }> {
+export async function saveSalesDraftIn(tx: Tx, ctx: TenantContext, id: unknown, given: Draft, loadedAt?: unknown): Promise<{ id: string; updatedAt: Date }> {
   const existing = id === null || id === undefined || id === "" ? null : await lockDocument(tx, ctx, id, loadedAt);
+  // A draft from when a sale could be shared stays shared until someone is chosen for it.
+  const draft = given.keepShares && existing ? { ...given, shares: existing.shares } : given;
   if (existing && existing.status !== "draft") {
     throw new UserError(existing.status === "on_hold" ? "This order is waiting for approval. Take it back to a draft to change it." : "This document is submitted and cannot be changed. Cancel it and write a new one.");
   }
   if (existing && existing.kind !== draft.kind) throw new UserError(`This is a ${KIND_LABELS[existing.kind].toLowerCase()}; what a document is never changes.`);
   // A salesperson sees a document they wrote or one filed under them; giving away one they
   // did not write would take it out of their own sight halfway through the save.
-  if (existing && ctx.role === "salesperson" && existing.createdBy !== ctx.userId && leadSalesperson(draft.shares) !== ctx.userId) {
-    throw new UserError("Salespeople: this sale was written for you by someone else, so the largest share stays yours. A sales manager can give it to someone else.");
+  if (existing && ctx.role === "salesperson" && existing.createdBy !== ctx.userId && leadSalesperson(draft.shares) !== canonicalId(await selectSalesTeam(tx), ctx.userId)) {
+    throw new UserError("Salesperson: this sale was written for you by someone else, so it stays yours. A sales manager can give it to someone else.");
   }
   const worked = await workOut(tx, ctx, draft);
   await requireSalesPeople(tx, draft.shares);
@@ -449,7 +461,7 @@ export async function orderFromQuotation(ctx: TenantContext, quotationId: unknow
       notes: quotation.notes,
       furtherTaxExcluded: quotation.furtherTaxExcluded,
       lines: quotation.lines.map(asDraftLine),
-      shares: quotation.shares,
+      shares: await stillOffered(tx, quotation.shares),
     };
     const worked = await workOut(tx, ctx, draft);
     await requireSalesPeople(tx, draft.shares);

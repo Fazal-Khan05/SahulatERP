@@ -32,6 +32,7 @@ async function Tabs() {
           <TabLink href="/settings/printing">Printing</TabLink>
         </>
       ) : null}
+      {can(role, "sales_team.read") ? <TabLink href="/settings/sales-team">Sales team</TabLink> : null}
       {can(role, "currency.read") ? <TabLink href="/settings/currencies">Currencies</TabLink> : null}
       {can(role, "tax.read") ? <TabLink href="/settings/tax">Tax</TabLink> : null}
       {can(role, "account.read") ? <TabLink href="/settings/accounts">Accounts</TabLink> : null}

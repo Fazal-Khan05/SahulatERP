@@ -58,8 +58,8 @@ export async function StatementsScreen({ searchParams }: { searchParams: Search 
   if (!canReadStatements(session)) return <Refused reason="Your role does not include commission statements." />;
   const period = readPeriod(await searchParams, todayIso(new Date()));
   const query = new URLSearchParams(period).toString();
-  const { everyone, people } = await listStatements(session, period);
-  if (!everyone && people.length === 1 && people[0].userId === session.userId) redirect(`/commissions/statements/${session.userId}?${query}`);
+  const { everyone, mine, people } = await listStatements(session, period);
+  if (!everyone && people.length === 1 && people[0].userId === mine) redirect(`/commissions/statements/${mine}?${query}`);
 
   return (
     <>
@@ -89,7 +89,7 @@ export async function StatementsScreen({ searchParams }: { searchParams: Search 
                         <Link href={`/commissions/statements/${person.userId}?${query}`} className="underline-offset-4 hover:underline">
                           {person.name}
                         </Link>
-                        {person.userId === session.userId ? <span className="text-muted-foreground"> (you)</span> : null}
+                        {person.userId === mine ? <span className="text-muted-foreground"> (you)</span> : null}
                       </td>
                       <td className={money}>{formatAmount(owedToThem(person.opening))}</td>
                       <td className={money}>{formatAmount(person.period.earned)}</td>
@@ -118,7 +118,7 @@ export async function StatementScreen({ params, searchParams }: { params: Promis
   const data = await getCommissionStatement(session, userId, period);
   if (!data) notFound();
   const query = new URLSearchParams(period).toString();
-  const own = userId === session.userId;
+  const own = data.person.own;
 
   return (
     <>

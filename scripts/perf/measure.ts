@@ -28,6 +28,7 @@ import { listPriceLists } from "@/modules/prices/queries";
 import { getPurchaseReport, listPurchaseReportChoices } from "@/modules/purchase-reports/queries";
 import { getGrni, getOrderChoices, listOrders, listOrdersToReceive, listReceipts as listGoodsReceipts } from "@/modules/purchasing/queries";
 import { findCustomers, listCheques, listReceipts } from "@/modules/receipts/queries";
+import { SCREEN_LIMIT, getPaymentsReceived } from "@/modules/payments-received/queries";
 import { getCustomerRecovery, getCustomerStatement, listCustomerAgeing, listFollowUpsDue, listPromises, listRecoveryMarks } from "@/modules/recovery/queries";
 import { getBalanceSheet, getCashFlow, getGeneralLedger, getOwnerFigures, getProfitAndLoss, getTrialBalance, LEDGER_FILE, listLedgerAccounts } from "@/modules/reports/queries";
 import { getCustomerCredit, getSalesDocument, listOrdersOnHold, listOrdersToDeliver, listSalesDocuments, searchCustomers, searchItems } from "@/modules/sales/queries";
@@ -175,6 +176,11 @@ export async function measurePerf(): Promise<string[]> {
     // ── Money in, and recovery ────────────────────────────────────────────────────────────────
     await time("Receipts", "list", (ctx) => listReceipts(ctx));
     await time("Receipts", "cheques, all", (ctx) => listCheques(ctx, true));
+    const received = { branchId: null, method: null, search: "", open: null };
+    await time("Receipts", "payments received by day, the month", async (ctx) => (await getPaymentsReceived(ctx, { ...received, ...month, view: "day" }, SCREEN_LIMIT)).table);
+    for (const view of ["month", "year", "customer"] as const) await time("Receipts", `payments received by ${view}, the year`, async (ctx) => (await getPaymentsReceived(ctx, { ...received, ...year, view }, SCREEN_LIMIT)).table);
+    await time("Receipts", "payments received, one year opened", async (ctx) => (await getPaymentsReceived(ctx, { ...received, ...year, view: "year", open: "2026-07-01" }, SCREEN_LIMIT)).table);
+    await time("Receipts", "payments received by customer, searching", async (ctx) => (await getPaymentsReceived(ctx, { ...received, ...year, view: "customer", search: "trad" }, SCREEN_LIMIT)).table);
     await time("Receipts", "picker: customers", (ctx) => findCustomers(ctx, "trad"));
     await time("Receipts", "refunds to customers", (ctx) => listCustomerRefunds(ctx));
     await time("Receipts", "bad debts written off", (ctx) => listWriteOffs(ctx));
